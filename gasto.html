@@ -46,9 +46,10 @@ h1{font-size:18px;margin:0}.top small{display:block;color:var(--muted);font-size
   <div id="msg"></div>
 </div>
 
+<script src="rfn-auth.js"></script>
 <script>
+RFN.ready();
 const FN="https://lckyrmhlrvuprkbqapez.supabase.co/functions/v1/quickadd";
-const KEY="rfn-tap-a7Fk29Lm";
 const CATS=[["🛒","Mercado"],["🍔","Alimentação"],["🚗","Transporte"],["💊","Farmácia"],["🎬","Lazer"],["🏠","Contas de casa"],["🛍️","Compras"],["📱","Assinaturas"],["💳","Cartão de crédito"],["➕","Outros"]];
 let cofre="casa", cat="Mercado";
 const $=s=>document.querySelector(s);
@@ -67,7 +68,7 @@ $("#save").onclick=async function(){
   if(!raw){$("#msg").className="err";$("#msg").textContent="Digite o valor 🙂";return;}
   const btn=$("#save");btn.disabled=true;$("#msg").className="";$("#msg").textContent="Salvando…";
   try{
-    const r=await fetch(FN,{method:"POST",headers:{"Content-Type":"application/json","x-rfn-key":KEY},
+    const r=await RFN.fetch(FN,{method:"POST",
       body:JSON.stringify({cofre:cofre,cat:cat,amount:raw,desc:$("#desc").value.trim()||cat})});
     const d=await r.json();
     if(d.ok){

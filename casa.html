@@ -248,6 +248,7 @@ input,select{font-family:inherit;font-size:15px}
 </div>
 <div id="modalRoot"></div>
 
+<script src="rfn-auth.js"></script>
 <script>
 const BRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const fmt=n=>BRL.format(Math.round((n||0)*100)/100);
@@ -282,7 +283,7 @@ function makeSupaDb(){
     return {
       async get(){
         try{
-          const r=await fetch(base+'?id=eq.'+encodeURIComponent(SB_ROW)+'&select=data,updated_at',{headers:H});
+          const r=await RFN.fetch(base+'?id=eq.'+encodeURIComponent(SB_ROW)+'&select=data,updated_at',{});
           if(!r.ok)return {exists:false,data:()=>({})};
           const rows=await r.json();
           if(!rows.length)return {exists:false,data:()=>({})};
@@ -292,7 +293,7 @@ function makeSupaDb(){
       },
       async set(obj){
         const body=[{id:SB_ROW,data:obj,updated_at:obj.updatedAt||Date.now()}];
-        const r=await fetch(base,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(body)});
+        const r=await RFN.fetch(base+'?id=eq.'+encodeURIComponent(SB_ROW),{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify(body[0])});
         if(!r.ok)throw new Error('supabase '+r.status);
       },
       onSnapshot(next,err){
@@ -318,12 +319,12 @@ function makeSupaSample(){
       const {images=[],signal}=opts;
       const imgs=[];
       for(const b of images){ try{ imgs.push({media_type:(b.type||'image/jpeg'),data:await blobB64(b)}); }catch(e){} }
-      const r=await fetch(fnUrl,{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','x-rfn-key':SB_ROW},body:JSON.stringify({prompt,images:imgs}),signal});
+      const r=await RFN.fetch(fnUrl,{method:'POST',body:JSON.stringify({prompt,images:imgs}),signal});
       if(!r.ok)throw new Error('IA '+r.status+': '+(await r.text().catch(()=>'')));
       return await r.json();
     },
     async text(prompt){
-      const r=await fetch(fnUrl,{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','x-rfn-key':SB_ROW},body:JSON.stringify({prompt,mode:'text'})});
+      const r=await RFN.fetch(fnUrl,{method:'POST',body:JSON.stringify({prompt,mode:'text'})});
       if(!r.ok)throw new Error('IA '+r.status+': '+(await r.text().catch(()=>'')));
       const d=await r.json();
       return d.text||'';
@@ -1401,7 +1402,7 @@ goTab(tab);saveLocal();
 pinGate();
 
 (async()=>{try{
-  db=makeSupaDb();if(!db)return;
+  await RFN.ready();db=makeSupaDb();if(!db)return;
   const ref=db.doc('ledger/data');
   const snap=await ref.get();
   const adopt=(data)=>{state=data;normalize();applyTheme();if(months().indexOf(curMonth)<0)curMonth=months()[months().length-1];renderTabs();renderActive();saveLocal();};

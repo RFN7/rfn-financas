@@ -511,6 +511,7 @@ body{background:var(--bg);color:var(--ink);font-family:"Plus Jakarta Sans",syste
   </div>
 </div></div>
 <div class="toast" id="toast"></div>
+<script src="rfn-auth.js"></script>
 <script>
 const SB="https://lckyrmhlrvuprkbqapez.supabase.co";
 const KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxja3lybWhscnZ1cHJrYnFhcGV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ0MTg3NDEsImV4cCI6MjA5OTk5NDc0MX0.Mou5NqTynvHPj5g1C2DT_lx8PyZ-353JBSL0K80bJK4";
@@ -563,7 +564,7 @@ $("#reload").onclick=()=>load();
 // ---- carregar dados reais ----
 async function load(){
   try{
-    const r=await fetch(SB+"/rest/v1/ledger?id=eq."+ROWS[cofre]+"&select=data",{headers:{apikey:KEY,Authorization:"Bearer "+KEY}});
+    const r=await RFN.fetch(SB+"/rest/v1/ledger?id=eq."+ROWS[cofre]+"&select=data",{});
     const a=await r.json();DATA=(a&&a[0]&&a[0].data)||{entries:[],boxes:[],metaMes:0};
     render();
   }catch(e){$("#firstMsg").textContent="Não consegui carregar os dados. Verifique a conexão.";}
@@ -781,7 +782,7 @@ initTips();
   if(sc)sc.addEventListener("click",function(){if(window.openContas)openContas();});
 })();
 // ---- Contas do mês (fixas × flexíveis, pago/pendente, sincroniza) ----
-function qk(action,ex){try{return fetch(SB+"/functions/v1/quickadd",{method:"POST",headers:{"Content-Type":"application/json","x-rfn-key":"rfn-tap-a7Fk29Lm"},body:JSON.stringify(Object.assign({action:action,cofre:cofre},ex||{}))});}catch(e){}}
+function qk(action,ex){try{return RFN.fetch(SB+"/functions/v1/quickadd",{method:"POST",body:JSON.stringify(Object.assign({action:action,cofre:cofre},ex||{}))});}catch(e){}}
 function billsOf(){return (DATA&&Array.isArray(DATA.bills))?DATA.bills:[];}
 function paidOf(mo){var m=(DATA&&DATA.billsPaid)||{};return (m[mo]||[]).slice();}
 function renderContas(){
@@ -878,14 +879,13 @@ function openContas(){renderContas();document.getElementById("contasSheet").clas
 
 if("serviceWorker" in navigator){try{navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}catch(e){}}
 showSkel();
-load();
+RFN.ready().then(load);
 
 /* ===== Lançamentos (view) ===== */
 (function(){
-  var QK="rfn-tap-a7Fk29Lm";
   var CATLIST=[["🛒","Mercado"],["🍔","Alimentação"],["🚗","Transporte"],["💊","Farmácia"],["🎬","Lazer"],["🏠","Contas de casa"],["🛍️","Compras"],["📱","Assinaturas"],["💳","Cartão de crédito"],["❤️","Saúde"],["➕","Outros"]];
   var lancMonth=(new Date(Date.now()-3*3600*1000)).toISOString().slice(0,7); var editId=null, lfType="out", lfFixed=false;
-  async function qa(a,ex){var r=await fetch(SB+"/functions/v1/quickadd",{method:"POST",headers:{"Content-Type":"application/json","x-rfn-key":QK},body:JSON.stringify(Object.assign({action:a,cofre},ex||{}))});return r.json();}
+  async function qa(a,ex){var r=await RFN.fetch(SB+"/functions/v1/quickadd",{method:"POST",body:JSON.stringify(Object.assign({action:a,cofre},ex||{}))});return r.json();}
   function em(cat){var f=CATLIST.find(function(c){return c[1]===cat;});return f?f[0]:"💠";}
   function shiftM(mo,d){var y=+mo.slice(0,4),m=+mo.slice(5,7)-1+d;var dt=new Date(y,m,1);return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0");}
   var ov=document.createElement("div");ov.className="modal";ov.id="lancView";
@@ -927,8 +927,7 @@ load();
 
 /* ===== Caixinhas (view) ===== */
 (function(){
-  var QK="rfn-tap-a7Fk29Lm";
-  async function qa(a,ex){var r=await fetch(SB+"/functions/v1/quickadd",{method:"POST",headers:{"Content-Type":"application/json","x-rfn-key":QK},body:JSON.stringify(Object.assign({action:a,cofre},ex||{}))});return r.json();}
+  async function qa(a,ex){var r=await RFN.fetch(SB+"/functions/v1/quickadd",{method:"POST",body:JSON.stringify(Object.assign({action:a,cofre},ex||{}))});return r.json();}
   var ov=document.createElement("div");ov.className="modal";ov.id="cxView";
   ov.innerHTML='<div class="sheet" style="max-width:440px"><div class="sheet-h"><span>🐷 Caixinhas</span><button id="cxClose">✕</button></div><div id="cxList"></div><button class="gbtn save2" id="cxNew" style="margin-top:12px">➕ Nova caixinha</button></div>';
   document.body.appendChild(ov);
@@ -960,10 +959,10 @@ load();
 
 /* ===== Importar fatura (IA) ===== */
 (function(){
-  var AK="rfn7-cofre-a7Fk29Lm4Qx8", QK="rfn-tap-a7Fk29Lm";
+  
   var CATS="Mercado, Alimentação, Transporte, Farmácia, Lazer, Contas de casa, Compras, Assinaturas, Cartão de crédito, Saúde, Outros";
   var files=[], itens=[];
-  async function qa(a,ex){var r=await fetch(SB+"/functions/v1/quickadd",{method:"POST",headers:{"Content-Type":"application/json","x-rfn-key":QK},body:JSON.stringify(Object.assign({action:a,cofre},ex||{}))});return r.json();}
+  async function qa(a,ex){var r=await RFN.fetch(SB+"/functions/v1/quickadd",{method:"POST",body:JSON.stringify(Object.assign({action:a,cofre},ex||{}))});return r.json();}
   var caix=null;document.querySelectorAll(".snav").forEach(function(n){if(n.textContent.indexOf("Caixinhas")>=0)caix=n;});
   var imp=document.createElement("div");imp.className="snav";imp.innerHTML='<span class="e">📎</span>Importar fatura';
   if(caix&&caix.parentNode)caix.parentNode.insertBefore(imp,caix.nextSibling); else {var sd=document.querySelector(".side");if(sd)sd.appendChild(imp);}
@@ -979,7 +978,7 @@ load();
     document.getElementById("impMsg").style.color="var(--mut)";document.getElementById("impMsg").textContent="🤖 Lendo a fatura… (pode levar alguns segundos)";
     var imgs=[];for(var i=0;i<files.length;i++){var b=await toB64(files[i]);imgs.push({data:b,media_type:files[i].type||"image/jpeg"});}
     var prompt="Extraia TODOS os lançamentos desta fatura/cupom. Responda SOMENTE JSON {\"itens\":[{\"desc\":\"texto\",\"cat\":\"uma de: "+CATS+"\",\"amount\":numero,\"date\":\"YYYY-MM-DD\",\"parc\":numero}]}. Use a data de cada compra; se houver parcela X de Y, parc=Y.";
-    try{var r=await fetch(SB+"/functions/v1/analyze",{method:"POST",headers:{"Content-Type":"application/json","x-rfn-key":AK},body:JSON.stringify({images:imgs,prompt:prompt})});var d=await r.json();itens=(d&&d.itens)||[];}catch(e){itens=[];}
+    try{var r=await RFN.fetch(SB+"/functions/v1/analyze",{method:"POST",body:JSON.stringify({images:imgs,prompt:prompt})});var d=await r.json();itens=(d&&d.itens)||[];}catch(e){itens=[];}
     if(!itens.length){document.getElementById("impMsg").style.color="var(--neg)";document.getElementById("impMsg").textContent="Não consegui ler. Tente uma foto mais nítida ou o PDF.";return;}
     document.getElementById("impMsg").textContent="";
     var tot=itens.reduce(function(s,it){return s+(Number(it.amount)||0);},0);
