@@ -114,7 +114,7 @@
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg("Digite um e-mail válido.", "er"); return; }
       this.disabled = true; msg("Enviando…");
       try {
-        await gotrue("otp", { email: email, create_user: true, redirect_to: location.origin + location.pathname });
+        await gotrue("otp?redirect_to=" + encodeURIComponent(location.origin + location.pathname), { email: email, create_user: true });
         localStorage.setItem("rfn.auth.email", email);
         d.querySelector(".em").style.display = "none"; d.querySelector(".code").style.display = "block";
         $("rl-sent").innerHTML = "Link enviado para <b>" + email.replace(/</g, "&lt;") + "</b>.<br>Abra o e-mail <b>neste aparelho</b> e toque no link.<br>Se o e-mail trouxer um código, digite abaixo.";
