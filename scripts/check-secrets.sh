@@ -13,7 +13,7 @@ for jwt in $(grep -h -o -E 'eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-
   role=$(echo "$payload" | base64 -d 2>/dev/null | grep -o '"role":"[a-z_]*"')
   [ "$role" = '"role":"anon"' ] || report "JWT com $role no código (só a chave anon pode)"
 done
-# chaves fixas antigas não podem voltar a ser aceitas
-if grep -n -E 'LEGACY_KEYS *= *\[ *"' supabase/functions/*/index.ts | grep -v -E '\[\s*\]'; then echo "  (aviso) funções ainda listam chave antiga; só valem com RFN_LEGACY_KEYS=on"; fi
+# a chave fixa antiga não pode voltar
+if grep -n -E 'x-rfn-key|LEGACY_KEYS' supabase/functions -r; then report "chave fixa antiga de volta nas funções"; fi
 [ $fail -eq 0 ] && echo "✓ nenhum segredo encontrado"
 exit $fail

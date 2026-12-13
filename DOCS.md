@@ -62,9 +62,9 @@ Semântica de `Entry`: `parc:1` = avulso (só no mês de `date`); `parc:N` = par
 - **Funções** (`_shared/auth.ts`) aceitam, nesta ordem:
   1. **Sessão** do usuário (`Authorization: Bearer <JWT>`), conferida no Supabase Auth e nos membros do cofre;
   2. **Token de dispositivo** (`x-rfn-device`), procurado pelo hash em `device_tokens`, com escopo obrigatório (ex.: `btgingest:pessoal`);
-  3. **Chave antiga** (`x-rfn-key`) só se o secret `RFN_LEGACY_KEYS=on`. **Hoje está `off`.**
+  A chave fixa antiga (`x-rfn-key`) foi removida do código em 13/12/2026.
 - Leitura = qualquer membro; escrita = `owner`/`member`. Ações de leitura do `quickadd`: `summary`, `recent`, `boxes`, `bills`, `csv`, `receipt`.
-- **Segredos:** só nos secrets das Edge Functions (`GEMINI_API_KEY`, `RFN_LEGACY_KEYS`) e nas Propriedades do Apps Script (`RFN_DEVICE_TOKEN`). Nunca no código: o repositório é público.
+- **Segredos:** só nos secrets das Edge Functions (`GEMINI_API_KEY`) e nas Propriedades do Apps Script (`RFN_DEVICE_TOKEN`). Nunca no código: o repositório é público.
 - **Auth:** cadastro de novos usuários desligado; redirecionamento permitido só para `https://rfn7.github.io/rfn-financas/**`.
 - **CORS das funções:** `https://rfn7.github.io`, `http://localhost:8080`, `http://127.0.0.1:8080`.
 

@@ -3,18 +3,16 @@
 // Aceita, nesta ordem:
 //  1. Sessão do usuário (painel/gasto.html): Authorization: Bearer <JWT do Supabase Auth>.
 //     O JWT é validado no /auth/v1/user e o acesso ao cofre vem de vaults + household_members.
-//  2. Token de dispositivo (Atalho do iPhone, n8n): header x-rfn-device: <token>.
+//  2. Token de dispositivo (automações, ex.: Apps Script do BTG): header x-rfn-device: <token>.
 //     Só o SHA-256 fica em public.device_tokens; o escopo precisa cobrir "<função>:<cofre>".
-//  3. Chave fixa antiga (x-rfn-key), SOMENTE enquanto o secret RFN_LEGACY_KEYS = "on".
-//     Serve para a transição; desligar assim que painel, Atalho e n8n migrarem.
+//  (A chave fixa antiga foi removida de vez em 13/12/2026.)
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_SVC = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
-const LEGACY_ON = (Deno.env.get("RFN_LEGACY_KEYS") || "off") === "on";
 
 export type Need = "read" | "write";
-export type Who = { kind: "user" | "device" | "legacy"; userId: string | null; label: string };
+export type Who = { kind: "user" | "device"; userId: string | null; label: string };
 export class AuthError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
 const svc = { apikey: SB_SVC, Authorization: `Bearer ${SB_SVC}` };
@@ -59,7 +57,7 @@ function roleAllows(role: string | null, need: Need) {
  * Autoriza a chamada. `fn` = nome da função (escopo do token de dispositivo);
  * `cofre` = "casa" | "pessoal" | null (null = basta ser membro de algum cofre, ex.: analyze).
  */
-export async function authorize(req: Request, fn: string, cofre: string | null, need: Need, legacyKeys: string[] = []): Promise<Who> {
+export async function authorize(req: Request, fn: string, cofre: string | null, need: Need): Promise<Who> {
   const auth = req.headers.get("authorization") || "";
   const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
 
@@ -93,13 +91,6 @@ export async function authorize(req: Request, fn: string, cofre: string | null, 
     return { kind: "device", userId: t.user_id, label: t.label };
   }
 
-  // 3) chave fixa antiga (transição)
-  const legacy = req.headers.get("x-rfn-key") || "";
-  if (LEGACY_ON && legacy && legacyKeys.includes(legacy)) {
-    console.warn(`[auth] ${fn}: chamada com chave LEGADA (cofre=${cofre}). Migrar para sessao/token.`);
-    return { kind: "legacy", userId: null, label: "legacy" };
-  }
-
   throw new AuthError(401, "nao autorizado");
 }
 
@@ -110,7 +101,7 @@ export function corsHeaders(req: Request) {
   return {
     // Atalho e n8n não mandam Origin (não são navegador); navegador só de origens conhecidas.
     "Access-Control-Allow-Origin": CORS_ORIGINS.includes(origin) ? origin : CORS_ORIGINS[0],
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-rfn-key, x-rfn-device",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-rfn-device",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
