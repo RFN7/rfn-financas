@@ -49,7 +49,7 @@ curl -s "https://lckyrmhlrvuprkbqapez.supabase.co/rest/v1/ledger?select=id" \
   -H "apikey: <anon key de rfn-auth.js>" -H "Authorization: Bearer <anon key>"
 ```
 
-## Patrimônio: gráfico de evolução não atualiza
+## 8. Patrimônio: gráfico de evolução não atualiza
 A foto diária é o job `rfn-patrimonio-diario` do `pg_cron`. No SQL Editor do Supabase:
 ```sql
 select jobname, schedule, active from cron.job;
@@ -57,7 +57,7 @@ select status, return_message, start_time from cron.job_run_details order by sta
 select fin.registrar_patrimonio();   -- roda a foto na hora
 ```
 
-## Avisos por e-mail não chegam
+## 9. Avisos por e-mail não chegam
 1. Painel › Ferramentas › Contas a vencer › Avisos por e-mail: o cofre está com "Avisar neste cofre" ligado? "Ver prévia de hoje" mostra itens?
 2. Apps Script "Projeto sem título" › Acionadores: existe `rfnAvisosDiario` diário (8h)? › Execuções: houve erro?
 3. Propriedade do script `RFN_AVISOS_TOKEN` (valor no Chaves do Mac: "RFN token Apps Script Avisos"). Token revogado/errado dá HTTP 401 na execução.

@@ -20,12 +20,16 @@ Ver DOCS §5: vírgula decimal, "vazio nunca vence dado real", carimbo monotôni
 - Mudança de estrutura = **migration nova** em `supabase/migrations/AAAAMMDDHHMMSS_nome.sql`. Nunca editar ou renumerar migration aplicada.
 - O app só faz `SELECT` e `UPDATE` no `ledger` (sem INSERT). Gravações complexas passam pelas funções.
 - Antes de mudança arriscada: conferir `ledger_history` (backup automático de cada alteração).
+- Dados novos ficam no schema `fin` (ADR 0002), que **não** é exposto na API: o painel acessa por função do banco em `public`, `security invoker`, com `revoke` de `public/anon` e `grant` só a `authenticated`. Função `security definer` só para o servidor (`service_role`/`pg_cron`).
+- Toda migration é testada antes numa transação desfeita (`begin; ...; raise exception`), depois aplicada; o arquivo recebe a versão gravada no Supabase e o mesmo conteúdo (conferir o md5).
+- Toda função nova do banco ou Edge Function entra na checagem "Banco fechado para anônimos" do CI.
 
 ## Fluxo de trabalho
 - Ramo + pull request; a checagem automática (CI) precisa ficar verde.
 - Mostrar ao dono **como é hoje e como fica** e só implementar após aprovação.
 - Testar no navegador com a sessão real antes de dizer que funciona; nunca gravar dado de teste sem apagar depois.
 - Funções: publicar com `scripts/deploy-functions.sh` a partir do repositório.
+- Telas novas: código em arquivo próprio em `js/` (ADR 0004), ligado ao menu Ferramentas do painel.
 
 ## Estilo
 Português do Brasil; tema escuro com vermelho neon (marca RFN); sem dependências novas nas páginas sem necessidade.
