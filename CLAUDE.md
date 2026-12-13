@@ -8,7 +8,7 @@ App de finanças pessoais **em produção**, com dados reais do dono. Páginas e
 ## Regras de segurança (inegociáveis)
 1. **Nunca reabrir acesso anônimo** ao banco: nada de política `to anon` no `ledger` nem `grant` para `anon`.
 2. **Nunca pôr segredo no código** (chaves de API, tokens, service role). O repositório é **público**. Segredos ficam nos secrets do Supabase ou nas Propriedades do Apps Script.
-3. **Não religar `RFN_LEGACY_KEYS`** nem aceitar chave fixa nova nas funções.
+3. **Não aceitar chave fixa** nas funções (a `x-rfn-key` antiga foi removida); automação usa token de dispositivo.
 4. Toda função nova passa por `authorize()` de `supabase/functions/_shared/auth.ts`, com escopo por cofre.
 5. Não expor dados pessoais do dono (e-mail, nomes, valores) em arquivos do repositório.
 6. Nenhuma funcionalidade pode mover dinheiro, dar ordem de compra/venda ou fazer transferência. Agentes de IA começam **somente leitura**.

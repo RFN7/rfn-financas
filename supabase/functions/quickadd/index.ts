@@ -1,10 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { authorize, AuthError, corsHeaders } from "../_shared/auth.ts";
 // v11 · Fase 0 (12/12/2026): autorização por sessão do usuário ou token de dispositivo
-// (chave fixa só durante a transição, via RFN_LEGACY_KEYS=on). Chave Gemini só via secret.
+// (chave fixa antiga removida em 13/12/2026). Chave Gemini só via secret.
 // Ações e regras de negócio idênticas à v10.
 
-const LEGACY_KEYS = ["rfn-tap-a7Fk29Lm"]; // aceita só com RFN_LEGACY_KEYS=on
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const MODELS = ["gemini-flash-lite-latest", "gemini-3.6-flash", "gemini-flash-latest"];
 const CATS = ["Mercado","Alimentação","Transporte","Farmácia","Lazer","Contas de casa","Compras","Assinaturas","Cartão de crédito","Saúde","Outros"];
@@ -41,7 +40,7 @@ Deno.serve(async (req)=>{
     const action=inp.action||"add";
     if(String(action).startsWith("gh_")) return j({error:"gone",detail:"acoes do GitHub removidas (RFN Fase 0)"},410);
     const cofre=(inp.cofre==="pessoal")?"pessoal":"casa";
-    try{ await authorize(req,"quickadd",cofre,READ_ACTIONS.has(action)?"read":"write",LEGACY_KEYS); }
+    try{ await authorize(req,"quickadd",cofre,READ_ACTIONS.has(action)?"read":"write"); }
     catch(e){ if(e instanceof AuthError) return j({error:e.message},e.status); throw e; }
 
     const rowId=ROWS[cofre];

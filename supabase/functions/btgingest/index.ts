@@ -3,7 +3,6 @@ import { authorize, AuthError, corsHeaders } from "../_shared/auth.ts";
 // v4 · Fase 0 (12/12/2026): autorização por token de dispositivo/sessão (chave fixa só em transição);
 // chave Gemini só via secret. Regras de ingestão BTG idênticas à v3.
 
-const LEGACY_KEYS = ["rfn-tap-a7Fk29Lm"]; // aceita só com RFN_LEGACY_KEYS=on
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const MODELS = ["gemini-flash-lite-latest", "gemini-3.6-flash", "gemini-flash-latest"];
 const CATS = ["Mercado","Alimentação","Transporte","Combustível","Farmácia","Lazer","Contas de casa","Compras","Assinatura","Cartão de crédito","Saúde","Educação","Vestuário","Outros"];
@@ -51,7 +50,7 @@ Deno.serve(async (req)=>{
     const inp=await req.json().catch(()=>({}));
     const cofre=(inp.cofre==="casa")?"casa":"pessoal";
     const action=inp.action||"ingest";
-    try{ await authorize(req,"btgingest",cofre,action==="check"?"read":"write",LEGACY_KEYS); }
+    try{ await authorize(req,"btgingest",cofre,action==="check"?"read":"write"); }
     catch(e){ if(e instanceof AuthError) return j({error:e.message},e.status); throw e; }
 
     const rowId=ROWS[cofre];

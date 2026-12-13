@@ -3,7 +3,6 @@ import { authorize, AuthError, corsHeaders } from "../_shared/auth.ts";
 // v8 · Fase 0 (12/12/2026): autorização por sessão/token (chave fixa só em transição);
 // chave Gemini só via secret GEMINI_API_KEY. Lógica de leitura de fatura idêntica à v7.
 
-const LEGACY_KEYS = ["rfn7-cofre-a7Fk29Lm4Qx8"]; // aceita só com RFN_LEGACY_KEYS=on
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
 // leitura de fatura (imagem/PDF): 3.6-flash primeiro (mais preciso). Texto (plano): lite primeiro (mais rapido).
 const MODELS_JSON = ["gemini-3.6-flash", "gemini-flash-lite-latest", "gemini-flash-latest"];
@@ -17,7 +16,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const J = (obj: any, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json" } });
   try {
-    try { await authorize(req, "analyze", null, "read", LEGACY_KEYS); }
+    try { await authorize(req, "analyze", null, "read"); }
     catch (e) { if (e instanceof AuthError) return J({ itens: [], error: e.message }, e.status); throw e; }
     if (!GEMINI_API_KEY) return J({ itens: [], error: "GEMINI_API_KEY nao configurada" }, 500);
 
