@@ -112,12 +112,15 @@
     $("rl-send").onclick = async function () {
       var email = em.value.trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg("Digite um e-mail válido.", "er"); return; }
+      var last = +localStorage.getItem("rfn.auth.sentAt") || 0;
+      if (Date.now() - last < 60000) { msg("Link já enviado. Veja o e-mail mais recente (aguarde 1 min para pedir outro).", "er"); return; }
+      localStorage.setItem("rfn.auth.sentAt", String(Date.now()));
       this.disabled = true; msg("Enviando…");
       try {
         await gotrue("otp?redirect_to=" + encodeURIComponent(location.origin + location.pathname), { email: email, create_user: true });
         localStorage.setItem("rfn.auth.email", email);
         d.querySelector(".em").style.display = "none"; d.querySelector(".code").style.display = "block";
-        $("rl-sent").innerHTML = "Link enviado para <b>" + email.replace(/</g, "&lt;") + "</b>.<br>Abra o e-mail <b>neste aparelho</b> e toque no link.<br>Se o e-mail trouxer um código, digite abaixo.";
+        $("rl-sent").innerHTML = "Link enviado para <b>" + email.replace(/</g, "&lt;") + "</b>.<br>Abra o e-mail <b>mais recente</b> (\"Your sign-in link\") <b>neste aparelho</b> e toque em <b>Sign in</b>.<br>Links antigos não funcionam.";
         msg("");
       } catch (e) { msg("Não consegui enviar: " + e.message, "er"); }
       this.disabled = false;
