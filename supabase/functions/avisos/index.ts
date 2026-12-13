@@ -15,12 +15,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return j({ error: "use POST" }, 405);
   try {
-    const inp = await req.json().catch(() => ({}));
-    const action = inp.action === "pendentes" ? "pendentes" : inp.action === "previa" ? "previa" : null;
-    if (!action) return j({ error: "action deve ser pendentes ou previa" }, 400);
     let who;
     try { who = await authorize(req, "avisos", null, "read"); }
     catch (e) { if (e instanceof AuthError) return j({ error: e.message }, e.status); throw e; }
+    const inp = await req.json().catch(() => ({}));
+    const action = inp.action === "pendentes" ? "pendentes" : inp.action === "previa" ? "previa" : null;
+    if (!action) return j({ error: "action deve ser pendentes ou previa" }, 400);
     if (action === "pendentes" && who.kind !== "device") return j({ error: "pendentes é só para a automação diária" }, 403);
     if (!who.userId) return j({ error: "sem usuario" }, 403);
     const r = await fetch(`${SB_URL}/rest/v1/rpc/avisos_pendentes`, {
