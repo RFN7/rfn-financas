@@ -1084,15 +1084,29 @@ RFN.ready().then(load);
   }
 
   /* 2. Comparativo mes a mes */
-  function openCmp(){
-    var mo=ymNow(),pm=shiftMo(mo,-1),a=sums(mo),b=sums(pm);
-    function line(lbl,cur,prev,goodUp){var d=cur-prev;var good=goodUp?d>=0:d<=0;return '<div class="mrow"><span>'+lbl+'</span><span class="'+(good?'up':'down')+'">'+(d>=0?'▲ +':'▼ ')+brl0(Math.abs(d))+(prev?' ('+(d>=0?'+':'')+Math.round(d/prev*100)+'%)':'')+'</span></div>';}
-    var h='<div class="cmp"><div class="c"><small>'+moName(pm)+'</small><b>'+brl0(b.inc-b.out)+'</b></div><div style="text-align:center;font-weight:800;color:var(--mut)">saldo</div><div class="c" style="border-color:var(--a1)"><small>'+moName(mo)+'</small><b style="color:var(--a1)">'+brl0(a.inc-a.out)+'</b></div></div>';
-    h+=line('Ganhos',a.inc,b.inc,true)+line('Gastos',a.out,b.out,false)+line('Saldo',a.inc-a.out,b.inc-b.out,true);
+  function openCmp(modo){
+    // modo "ant": contra o mês anterior (como sempre foi) · "med": contra a média dos 3 meses anteriores com lançamentos
+    var t0=loadT(); modo=modo||t0.cmpModo||'ant'; if(t0.cmpModo!==modo){t0.cmpModo=modo;saveT(t0);}
+    var mo=ymNow(),a=sums(mo),b,lblRef,titulo;
+    if(modo==='med'){
+      var prev=[1,2,3].map(function(k){return sums(shiftMo(mo,-k));}).filter(function(x){return x.inc>0||x.out>0;});
+      var n=prev.length;b={inc:0,out:0,cat:{}};
+      prev.forEach(function(x){b.inc+=x.inc/n;b.out+=x.out/n;Object.keys(x.cat).forEach(function(c){b.cat[c]=(b.cat[c]||0)+x.cat[c]/n;});});
+      lblRef='média de '+n+' '+(n===1?'mês':'meses');titulo='📊 Comparativo com a média';
+    }else{var pm=shiftMo(mo,-1);b=sums(pm);lblRef=moName(pm);titulo='📊 Comparativo com '+moName(pm);}
+    function line(lbl,cur,prev,goodUp,semPct){var d=cur-prev;var good=goodUp?d>=0:d<=0;return '<div class="mrow"><span>'+lbl+'</span><span class="'+(good?'up':'down')+'">'+(d>=0?'▲ +':'▼ ')+brl0(Math.abs(d))+(!semPct&&prev>=1?' ('+(d>=0?'+':'')+Math.round(d/prev*100)+'%)':'')+'</span></div>';}
+    var tab=function(k,txt){var on=modo===k;return '<button data-cmp="'+k+'" style="flex:1;border:1px solid '+(on?'var(--a1)':'var(--bd)')+';background:'+(on?'var(--a1)':'var(--panel2)')+';color:'+(on?'var(--aink)':'var(--ink)')+';border-radius:10px;padding:9px;font-size:12px;font-weight:700;cursor:pointer">'+txt+'</button>';};
+    var h='<div style="display:flex;gap:6px;margin-bottom:12px">'+tab('ant','Mês anterior')+tab('med','Média 3 meses')+'</div>';
+    if(modo==='med'&&!n){h+='<div style="color:var(--mut);font-size:12.5px;text-align:center;padding:20px 0">Ainda não há meses anteriores com lançamentos para tirar a média.</div>';}
+    else{
+    h+='<div class="cmp"><div class="c"><small>'+lblRef+'</small><b>'+brl0(b.inc-b.out)+'</b></div><div style="text-align:center;font-weight:800;color:var(--mut)">saldo</div><div class="c" style="border-color:var(--a1)"><small>'+moName(mo)+' até dia '+new Date(Date.now()-3*3600*1000).getUTCDate()+'</small><b style="color:var(--a1)">'+brl0(a.inc-a.out)+'</b></div></div>';
+    h+=line('Ganhos',a.inc,b.inc,true)+line('Gastos',a.out,b.out,false)+line('Saldo',a.inc-a.out,b.inc-b.out,true,true);
     var allc={};Object.keys(a.cat).concat(Object.keys(b.cat)).forEach(function(c){allc[c]=1;});
-    var cl=Object.keys(allc).sort(function(x,y){return (a.cat[y]||0)-(a.cat[x]||0);}).slice(0,5);
+    var cl=Object.keys(allc).sort(function(x,y){return (a.cat[y]||0)-(a.cat[x]||0);}).slice(0,modo==='med'?8:5);
     if(cl.length){h+='<div style="font-size:11px;color:var(--mut);margin:14px 0 4px">Por categoria</div>'+cl.map(function(c){var d=(a.cat[c]||0)-(b.cat[c]||0);return '<div class="mrow"><span>'+(CATEMO[c]||'')+' '+c+'</span><span class="'+(d<=0?'up':'down')+'">'+(d>=0?'▲ +':'▼ ')+brl0(Math.abs(d))+'</span></div>';}).join('');}
-    openS(shCmp,'📊 Comparativo com '+moName(pm),h);
+    }
+    var bd=openS(shCmp,titulo,h);
+    bd.querySelectorAll('[data-cmp]').forEach(function(x){x.onclick=function(){openCmp(x.dataset.cmp);};});
   }
 
   /* 3. Contas a vencer */
