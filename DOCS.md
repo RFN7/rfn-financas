@@ -11,7 +11,8 @@ Atualizado em 13/12/2026 (Fase 3). Descreve o app **como ele roda hoje**.
 | Banco | Supabase `financas-rf` (`lckyrmhlrvuprkbqapez`), Postgres | `public.ledger`: uma linha por cofre, com todo o estado em JSON |
 | Funções | Supabase Edge Functions (Deno) | `quickadd`, `analyze`, `btgingest`, `avisos` (ativas), `pluggy` (desativada, 410) |
 | Dados novos (Fase 3) | schema `fin` no mesmo Postgres | Contas, saldos, patrimônio mensal, limites por categoria, avisos. Lido pelo painel só por funções do banco (`/rest/v1/rpc/...`) |
-| Agendamento | `pg_cron` no Supabase | `rfn-patrimonio-diario`, 02:55 UTC (23h55 em Brasília): foto do patrimônio do mês |
+| Agendamento | `pg_cron` no Supabase | `rfn-patrimonio-diario`, 02:55 UTC (23h55 em Brasília): foto do patrimônio do mês; `rfn-mercado-bcb`, 10h e 22h UTC (7h e 19h): coleta do Banco Central |
+| Dados de mercado (Fase 4) | schema `mkt` no mesmo Postgres | Séries do Banco Central (SGS) coletadas pelo próprio banco (extensão `http`), sem chave nem token |
 | IA | Google Gemini (chave só no secret `GEMINI_API_KEY`) | Ler faturas e recibos, entender frases, categorizar Pix |
 | Automação BTG | Google Apps Script na conta do dono ("Automação BTG → App") | A cada 15 min lê e-mails do BTG e lança Pix no cofre Pessoal |
 | Avisos por e-mail | Mesmo Apps Script, arquivo `avisos.gs` (cópia em `docs/apps-script/`) | Todo dia às 8h pede a lista à função `avisos` e manda um e-mail ao dono pelo Gmail (MailApp) |
@@ -83,6 +84,16 @@ Os lançamentos **continuam no JSON** do `ledger`; o `fin` guarda só o que é n
 
 Só o servidor executa (security definer, sem acesso pelo app): `avisos_pendentes(p_user, p_registrar)` (função `avisos`) e `fin.registrar_patrimonio()` (`pg_cron`).
 
+### 2.5 Schema `mkt` (Fase 4)
+
+| Objeto | Para quê |
+|---|---|
+| `mkt.series` | Cadastro das séries: código, nome, unidade, fonte e número da série na fonte |
+| `mkt.observacoes` | Valor por série e data (+ `data_fim` da poupança, `coletado_em`) |
+| `mkt.coletas` | Cada coleta: ok/erro, linhas, status HTTP |
+
+Séries do SGS/BCB: `selic_meta` (432), `selic` (1178), `cdi` (12), `cdi_anual` (4389), `ipca` (433), `ipca_12m` (13522), `poupanca` (195). Coleta: `mkt.coletar_bcb()` (security definer, só `pg_cron`), a partir de 10 dias antes do último dado; erro numa série não para as outras. Leitura: `public.indicadores_resumo()` (security invoker, só `authenticated`), que também calcula CDI do mês e de 12 meses (Π(1 + taxa diária) − 1) e IPCA no ano. Telas: Ferramentas › **Indicadores** (`js/indicadores.js`) e a linha de referência no Patrimônio.
+
 **Saldo estimado do BTG (ADR 0005):** último saldo informado da conta marcada como BTG + entradas − saídas com `src = "btg"` de data posterior. **Patrimônio líquido** = contas − faturas de cartão − dívidas parceladas restantes.
 
 ## 3. Segurança
@@ -97,7 +108,7 @@ Só o servidor executa (security definer, sem acesso pelo app): `avisos_pendente
 - **Auth:** cadastro de novos usuários desligado; redirecionamento permitido só para `https://rfn7.github.io/rfn-financas/**`.
 - **CORS das funções:** `https://rfn7.github.io`, `http://localhost:8080`, `http://127.0.0.1:8080`.
 
-Tokens ativos (13/12/2026): `Apps Script BTG (Gmail)` com escopo `btgingest:pessoal` e `Apps Script Avisos (Gmail)` com escopo `avisos:*`. O token do Atalho do iPhone foi revogado (substituído pela página `gasto.html`).
+Tokens ativos (13/12/2026, trocados nesse dia): `Apps Script BTG (Gmail) v2` com escopo `btgingest:pessoal` e `Apps Script Avisos (Gmail) v2` com escopo `avisos:*`. O token do Atalho do iPhone foi revogado (substituído pela página `gasto.html`).
 
 ## 4. Funções
 

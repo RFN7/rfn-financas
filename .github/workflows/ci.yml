@@ -70,6 +70,10 @@ jobs:
             c=$(curl -s -o /dev/null -w '%{http_code}' "$SB/rest/v1/$t?select=*" -H "apikey: $A" -H "Authorization: Bearer $A" -H "Accept-Profile: fin")
             echo "schema fin, $t anônimo: HTTP $c"; [ "$c" != "200" ] || { echo "::error::fin.$t aberto para anônimo"; exit 1; }
           done
+          for t in series observacoes coletas; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' "$SB/rest/v1/$t?select=*" -H "apikey: $A" -H "Authorization: Bearer $A" -H "Accept-Profile: mkt")
+            echo "schema mkt, $t anônimo: HTTP $c"; [ "$c" != "200" ] || { echo "::error::mkt.$t aberto para anônimo"; exit 1; }
+          done
           U=00000000-0000-0000-0000-000000000000
           while read -r f body; do
             c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SB/rest/v1/rpc/$f" -H "apikey: $A" -H "Authorization: Bearer $A" -H 'content-type: application/json' -d "$body")
@@ -84,4 +88,5 @@ jobs:
           avisos_config_ler {"p_cofre":"casa"}
           avisos_config_salvar {"p_cofre":"casa","p_cfg":{"ligado":true}}
           avisos_pendentes {"p_user":"$U","p_registrar":true}
+          indicadores_resumo {}
           RPC

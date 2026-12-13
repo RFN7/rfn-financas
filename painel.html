@@ -514,6 +514,7 @@ body{background:var(--bg);color:var(--ink);font-family:"Plus Jakarta Sans",syste
 <script src="rfn-auth.js"></script>
 <script src="js/patrimonio.js"></script>
 <script src="js/avisos.js"></script>
+<script src="js/indicadores.js"></script>
 <script>
 const SB="https://lckyrmhlrvuprkbqapez.supabase.co";
 const KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxja3lybWhscnZ1cHJrYnFhcGV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ0MTg3NDEsImV4cCI6MjA5OTk5NDc0MX0.Mou5NqTynvHPj5g1C2DT_lx8PyZ-353JBSL0K80bJK4";
@@ -1213,7 +1214,7 @@ RFN.ready().then(load);
   function checkAuto(){try{var t=loadT(),rs=t.auto||[],mo=ymNow(),day=new Date(Date.now()-3*3600*1000).getDate();var pend=rs.filter(function(r){return day>=r.day&&r.last!==mo;});if(pend.length)setTimeout(function(){toast('🔁 '+pend.length+' aporte(s) automático(s) pendente(s) — abra Ferramentas → Aporte');},2200);}catch(e){}}
 
   /* ===== menu lateral: grupo Ferramentas ===== */
-  var TOOLS=[['🎯','Orçamento',openOrc],['📊','Comparativo',openCmp],['⏰','Contas a vencer',openVenc],['💸','Pode gastar hoje',openDia],['🔎','Buscar',openBusca],['📤','Relatório',openRel],['🔁','Aporte automático',openAuto],['🏦','Patrimônio',function(){if(window.RFNpat)RFNpat.open();}]];
+  var TOOLS=[['🎯','Orçamento',openOrc],['📊','Comparativo',openCmp],['⏰','Contas a vencer',openVenc],['💸','Pode gastar hoje',openDia],['🔎','Buscar',openBusca],['📤','Relatório',openRel],['🔁','Aporte automático',openAuto],['🏦','Patrimônio',function(){if(window.RFNpat)RFNpat.open();}],['🏛️','Indicadores',function(){if(window.RFNind)RFNind.open();}]];
   var side=document.querySelector('.side');
   if(side){
     var contaGrp=null;side.querySelectorAll('.sgrp').forEach(function(g){if(g.textContent.trim()==='Conta')contaGrp=g;});
