@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 9 * * *"   # todo dia: confere que o banco continua fechado
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  codigo:
+    name: Sintaxe e segredos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Sintaxe dos scripts das páginas
+        run: node scripts/check-scripts.mjs
+      - name: Nenhum segredo no código
+        run: scripts/check-secrets.sh
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - name: Tipos das edge functions
+        run: deno check supabase/functions/*/index.ts
+
+  navegador:
+    name: Páginas abrem sem erro
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Instalar Playwright
+        working-directory: tests
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Servir as páginas e testar
+        run: |
+          python3 -m http.server 8080 >/dev/null 2>&1 &
+          sleep 1
+          cd tests && BASE_URL=http://localhost:8080 npm run smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: telas, path: tests/*.png, retention-days: 7 }
+
+  seguranca:
+    name: Banco fechado para anônimos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Anônimo não lê nem grava
+        run: |
+          SB=https://lckyrmhlrvuprkbqapez.supabase.co
+          A=$(grep -o 'eyJ[A-Za-z0-9._-]*' rfn-auth.js | head -1)
+          r=$(curl -s "$SB/rest/v1/ledger?select=id" -H "apikey: $A" -H "Authorization: Bearer $A")
+          echo "leitura anônima: $r"; [ "$r" = "[]" ] || { echo "::error::banco aberto para leitura anônima"; exit 1; }
+          c=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH "$SB/rest/v1/ledger?id=eq.ci-teste-inexistente" -H "apikey: $A" -H "Authorization: Bearer $A" -H 'content-type: application/json' -d '{"modified":null}')
+          echo "escrita anônima: HTTP $c"; [ "$c" = "401" ] || [ "$c" = "403" ] || { echo "::error::escrita anônima não foi negada ($c)"; exit 1; }
+          for f in quickadd btgingest analyze; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SB/functions/v1/$f" -H 'content-type: application/json' -H 'x-rfn-key: rfn-tap-a7Fk29Lm' -d '{"action":"summary"}')
+            echo "função $f com chave antiga: HTTP $c"; [ "$c" = "401" ] || { echo "::error::$f aceitou chave antiga ($c)"; exit 1; }
+          done
