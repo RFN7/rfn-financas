@@ -1,5 +1,8 @@
 # PRD — RFN Finanças (Caderninho de Ganhos & Gastos)
 
+> **Nota (13/12/2026):** este é o documento de requisitos original (set/2026), da época do Artifact. As funcionalidades continuam valendo como referência de produto, mas a **arquitetura atual** (GitHub Pages + Supabase, sem Firebase) está em [DOCS.md](DOCS.md).
+
+
 - **Produto:** RFN Finanças — controle pessoal de finanças com IA de leitura de faturas.
 - **Dono:** Romero (R9) — marca RFN.
 - **Versão do doc:** 1.0 · **Data:** 2026‑09‑05 · **Base:** app atual v8 (artifact).
