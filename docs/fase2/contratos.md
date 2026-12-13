@@ -8,7 +8,11 @@ Como o navegador lê as tabelas `fin`: **pelas funções**, não direto pela API
 
 ---
 
-## `relatorio` (só leitura, escopo `relatorio:<cofre>`)
+## `relatorio`: cancelada (ver ADR 0004, revisão)
+
+O Comparativo do painel já tem todos os lançamentos e calcula a média localmente. O contrato abaixo fica só como registro.
+
+### (registro) `relatorio`
 
 **Entrada**
 ```json
