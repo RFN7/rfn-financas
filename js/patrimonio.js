@@ -21,7 +21,7 @@
   ov.querySelector("#patClose").onclick = function () { ov.classList.remove("show"); };
   ov.addEventListener("click", function (ev) { if (ev.target === ov) ov.classList.remove("show"); });
 
-  var dados = null;
+  var dados = null, ref = null;
 
   async function rpc(fn, args) {
     var r = await RFN.fetch(SB + "/rest/v1/rpc/" + fn, { method: "POST", body: JSON.stringify(args) });
@@ -41,7 +41,11 @@
   async function abrir() {
     ov.classList.add("show");
     msg("Carregando…");
-    try { dados = await rpc("patrimonio_resumo", { p_cofre: cofre }); desenhar(); }
+    try {
+      dados = await rpc("patrimonio_resumo", { p_cofre: cofre });
+      try { ref = window.RFNind ? await RFNind.resumo() : null; } catch (e) { ref = null; }
+      desenhar();
+    }
     catch (e) { msg("Não consegui carregar. " + esc(e.message), "var(--neg)"); }
   }
 
@@ -70,6 +74,7 @@
       } else {
         h += '<div style="font-size:10.5px;color:var(--mut);margin-top:10px">O gráfico de evolução aparece a partir do segundo mês (uma foto por dia, às 23h55).</div>';
       }
+      h += comparacao(d.serie);
       h += "</div>";
       if (d.avisos && d.avisos.length) h += d.avisos.map(function (a) { return '<div style="font-size:11.5px;color:var(--warn);margin:0 0 6px">⚠️ ' + esc(a) + "</div>"; }).join("");
       h += d.contas.map(function (c) {
@@ -92,6 +97,29 @@
     body.querySelectorAll("[data-saldo]").forEach(function (b) { b.onclick = function () { formSaldo(conta(b.dataset.saldo)); }; });
     body.querySelectorAll("[data-edit]").forEach(function (b) { b.onclick = function () { formConta(conta(b.dataset.edit)); }; });
   }
+  // Fase 4.3: o patrimônio ao lado do CDI e do IPCA (fonte: Banco Central, via Indicadores).
+  function comparacao(serie) {
+    if (!ref || (!ref.cdi_mes && !ref.ipca)) return "";
+    var p = function (v) { return Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%"; };
+    var M = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    var h = '<div style="border-top:1px solid var(--bd);margin-top:12px;padding-top:10px;font-size:11.5px;line-height:1.7">';
+    if (serie && serie.length >= 2) {
+      var a = serie[serie.length - 2], b = serie[serie.length - 1];
+      if (Math.abs(a.liquido) >= 1) {
+        var v = (b.liquido - a.liquido) / Math.abs(a.liquido) * 100;
+        h += "Seu patrimônio: <b style=\"color:" + (v < 0 ? "var(--neg)" : "var(--a1)") + "\">" + (v >= 0 ? "+" : "") + p(v) + "</b> de " + M[+a.mes.slice(5, 7) - 1] + " para " + M[+b.mes.slice(5, 7) - 1] +
+          ' <span style="color:var(--mut)">(inclui o que entrou e saiu; não é rendimento)</span><br>';
+      }
+    }
+    var refs = [];
+    if (ref.cdi_mes) refs.push("CDI no mês " + p(ref.cdi_mes.pct));
+    if (ref.cdi_12m) refs.push("CDI 12 meses " + p(ref.cdi_12m.pct));
+    if (ref.ipca) refs.push("IPCA " + M[+ref.ipca.data.slice(5, 7) - 1] + " " + p(ref.ipca.valor));
+    if (ref.ipca_12m) refs.push("IPCA 12 meses " + p(ref.ipca_12m.valor));
+    h += '<span style="color:var(--mut)">Referência: ' + refs.join(" · ") + " · fonte Banco Central</span></div>";
+    return h;
+  }
+
   function conta(id) { return dados.contas.find(function (c) { return c.id === id; }); }
 
   function formConta(c) {

@@ -62,3 +62,12 @@ select fin.registrar_patrimonio();   -- roda a foto na hora
 2. Apps Script "Projeto sem título" › Acionadores: existe `rfnAvisosDiario` diário (8h)? › Execuções: houve erro?
 3. Propriedade do script `RFN_AVISOS_TOKEN` (valor no Chaves do Mac: "RFN token Apps Script Avisos"). Token revogado/errado dá HTTP 401 na execução.
 4. Cada item sai uma vez por mês (`fin.avisos_enviados`). Para reenviar um aviso, apague a linha dele no SQL Editor.
+
+## 10. Indicadores desatualizados ou com aviso de falha
+A coleta é o job `rfn-mercado-bcb` (7h e 19h). No SQL Editor:
+```sql
+select feito_em, serie, ok, linhas, http_status, erro from mkt.coletas order by feito_em desc limit 14;
+select mkt.coletar_bcb();                       -- coleta na hora
+select mkt.coletar_bcb(current_date - 400);     -- recarrega ~13 meses
+```
+HTTP 404 "Value(s) not found" numa série mensal é normal só se o período pedido não tiver dado novo; a coleta seguinte pega. Fora do ar do Banco Central: o painel mostra a data do último dado e o aviso, nunca um número inventado.
