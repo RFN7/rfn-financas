@@ -70,3 +70,7 @@ jobs:
             c=$(curl -s -o /dev/null -w '%{http_code}' "$SB/rest/v1/$t?select=*" -H "apikey: $A" -H "Authorization: Bearer $A" -H "Accept-Profile: fin")
             echo "schema fin, $t anônimo: HTTP $c"; [ "$c" != "200" ] || { echo "::error::fin.$t aberto para anônimo"; exit 1; }
           done
+          for f in metas_listar metas_salvar; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SB/rest/v1/rpc/$f" -H "apikey: $A" -H "Authorization: Bearer $A" -H 'content-type: application/json' -d '{"p_cofre":"casa","p_metas":{}}')
+            echo "rpc $f anônimo: HTTP $c"; [ "$c" = "401" ] || [ "$c" = "403" ] || [ "$c" = "404" ] || { echo "::error::rpc $f aceitou anônimo ($c)"; exit 1; }
+          done
