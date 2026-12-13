@@ -1,6 +1,7 @@
 <!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Adicionar gasto — RFN</title>
+<meta name="apple-mobile-web-app-title" content="RFN Gasto">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23FF3B3B'/%3E%3Ctext x='50' y='64' font-size='42' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3ERFN%3C/text%3E%3C/svg%3E">
 <style>
 :root{--bg:#0A0B0E;--surface:#121419;--surface-2:#191C23;--border:#262B34;--ink:#F2F4F8;--muted:#8b93a1;--accent:#FF3B3B;--in:#25E39B;color-scheme:dark}
@@ -30,7 +31,7 @@ h1{font-size:18px;margin:0}.top small{display:block;color:var(--muted);font-size
   <div class="top"><div class="logo">RFN</div><div><h1>Adicionar gasto</h1><small>rápido — 2 toques</small></div></div>
 
   <div class="seg" id="seg">
-    <button data-c="casa" class="on">🏠 Casa</button>
+    <button data-c="casa">🏠 Casa</button>
     <button data-c="pessoal">👤 Pessoal</button>
   </div>
 
@@ -51,7 +52,7 @@ h1{font-size:18px;margin:0}.top small{display:block;color:var(--muted);font-size
 RFN.ready();
 const FN="https://lckyrmhlrvuprkbqapez.supabase.co/functions/v1/quickadd";
 const CATS=[["🛒","Mercado"],["🍔","Alimentação"],["🚗","Transporte"],["💊","Farmácia"],["🎬","Lazer"],["🏠","Contas de casa"],["🛍️","Compras"],["📱","Assinaturas"],["💳","Cartão de crédito"],["➕","Outros"]];
-let cofre="casa", cat="Mercado";
+let cofre=(localStorage.getItem("rfn.gasto.cofre")==="casa")?"casa":"pessoal", cat="Mercado";
 const $=s=>document.querySelector(s);
 const catsEl=$("#cats");
 CATS.forEach(function(c,i){
@@ -61,7 +62,8 @@ CATS.forEach(function(c,i){
   catsEl.appendChild(b);
 });
 document.querySelectorAll("#seg button").forEach(function(b){
-  b.onclick=function(){cofre=b.dataset.c;document.querySelectorAll("#seg button").forEach(x=>x.classList.remove("on"));b.classList.add("on");};
+  if(b.dataset.c===cofre) b.classList.add("on");
+  b.onclick=function(){cofre=b.dataset.c;localStorage.setItem("rfn.gasto.cofre",cofre);document.querySelectorAll("#seg button").forEach(x=>x.classList.remove("on"));b.classList.add("on");};
 });
 $("#save").onclick=async function(){
   const raw=$("#val").value.trim();
