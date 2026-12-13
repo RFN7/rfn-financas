@@ -38,7 +38,11 @@ O Comparativo do painel já tem todos os lançamentos e calcula a média localme
 
 ---
 
-## `metas` (escopo `metas:<cofre>`)
+## `metas`: feita como funções do banco (Fase 3.3)
+
+Em vez de Edge Function, o painel chama `public.metas_listar(p_cofre)` e `public.metas_salvar(p_cofre, p_metas)` pela API (`/rest/v1/rpc/...`) com a sessão do usuário. São `security invoker`: valem o RLS de `fin.metas_categoria`; anônimo não executa. O gasto do mês continua calculado no painel. Migration `20261213144603_fase3_metas_rpc.sql`.
+
+### (registro) contrato original de `metas`
 
 | `action` | Precisa | Faz |
 |---|---|---|
