@@ -122,7 +122,7 @@
         d.querySelector(".em").style.display = "none"; d.querySelector(".code").style.display = "block";
         $("rl-sent").innerHTML = "Link enviado para <b>" + email.replace(/</g, "&lt;") + "</b>.<br>Abra o e-mail <b>mais recente</b> (\"Your sign-in link\") <b>neste aparelho</b> e toque em <b>Sign in</b>.<br>Links antigos não funcionam.";
         msg("");
-      } catch (e) { msg("Não consegui enviar: " + e.message, "er"); }
+      } catch (e) { localStorage.removeItem("rfn.auth.sentAt"); msg("Não consegui enviar: " + e.message, "er"); }
       this.disabled = false;
     };
     $("rl-verify").onclick = async function () {
