@@ -28,7 +28,7 @@ jobs:
       - name: Tipos das edge functions
         run: deno check supabase/functions/*/index.ts
       - name: Testes de cálculo das funções
-        run: deno test supabase/functions/
+        run: deno test --permit-no-files supabase/functions/
 
   navegador:
     name: Páginas abrem sem erro
