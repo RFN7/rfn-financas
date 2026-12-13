@@ -1,0 +1,17 @@
+# Configuração do Supabase CLI para o RFN Finanças.
+# Projeto: financas-rf (lckyrmhlrvuprkbqapez).
+project_id = "lckyrmhlrvuprkbqapez"
+
+# As funções fazem a própria autorização (sessão, token de dispositivo) em _shared/auth.ts,
+# por isso o gateway não exige JWT. NÃO mudar sem atualizar _shared/auth.ts.
+[functions.analyze]
+verify_jwt = false
+
+[functions.quickadd]
+verify_jwt = false
+
+[functions.btgingest]
+verify_jwt = false
+
+[functions.pluggy]
+verify_jwt = false
