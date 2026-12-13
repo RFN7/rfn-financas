@@ -1,0 +1,154 @@
+// Patrimônio e saldos (Fase 3.4, ADR 0005). Aberto pelo menu Ferramentas do painel.
+// Dados: funções do banco patrimonio_resumo, conta_salvar, conta_arquivar, saldo_informar
+// (security invoker: só o dono/membro do cofre lê e grava). Usa do painel: SB, cofre, RFN, brl0, toast.
+(function () {
+  "use strict";
+  var TIPOS = [["corrente", "Conta corrente"], ["poupanca", "Poupança"], ["investimento", "Investimento"],
+               ["cartao", "Cartão de crédito"], ["carteira", "Dinheiro / carteira"], ["outro", "Outro"]];
+  var nomeTipo = function (t) { var f = TIPOS.find(function (x) { return x[0] === t; }); return f ? f[1] : t; };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var ddmm = function (d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) : ""; };
+  var hoje = function () { return new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10); };
+  var MESAB = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  function num(s) { s = String(s || "").trim().replace(/^R\$\s*/, ""); if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", "."); var v = parseFloat(s); return isNaN(v) ? null : v; }
+  function moeda(v) { return (v < 0 ? "− " : "") + brl0(Math.abs(v)); }
+
+  var ov = document.createElement("div");
+  ov.className = "modal"; ov.id = "patSheet";
+  ov.innerHTML = '<div class="sheet" style="max-width:440px"><div class="sheet-h"><span>🏦 Patrimônio</span><button id="patClose" aria-label="Fechar">✕</button></div><div id="patBody"></div></div>';
+  document.body.appendChild(ov);
+  var body = ov.querySelector("#patBody");
+  ov.querySelector("#patClose").onclick = function () { ov.classList.remove("show"); };
+  ov.addEventListener("click", function (ev) { if (ev.target === ov) ov.classList.remove("show"); });
+
+  var dados = null;
+
+  async function rpc(fn, args) {
+    var r = await RFN.fetch(SB + "/rest/v1/rpc/" + fn, { method: "POST", body: JSON.stringify(args) });
+    var t = await r.text();
+    if (!r.ok) {
+      var m = ""; try { m = JSON.parse(t).message || ""; } catch (e) {}
+      if (/contas_uma_btg_por_cofre/.test(m)) m = "Já existe uma conta do BTG automático neste cofre.";
+      else if (/cartao nao pode/.test(m)) m = "Cartão não pode ser a conta do BTG automático.";
+      else if (/data no futuro/.test(m)) m = "A data do saldo não pode ser no futuro.";
+      throw new Error(m || "Falha (HTTP " + r.status + ")");
+    }
+    return t ? JSON.parse(t) : null;
+  }
+
+  function msg(html, cor) { body.innerHTML = '<div style="color:' + (cor || "var(--mut)") + ';font-size:12.5px;text-align:center;padding:20px 0">' + html + "</div>"; }
+
+  async function abrir() {
+    ov.classList.add("show");
+    msg("Carregando…");
+    try { dados = await rpc("patrimonio_resumo", { p_cofre: cofre }); desenhar(); }
+    catch (e) { msg("Não consegui carregar. " + esc(e.message), "var(--neg)"); }
+  }
+
+  function desenhar() {
+    var d = dados, h = "";
+    var cofreNome = cofre === "pessoal" ? "Pessoal" : "Casa";
+    if (!d.contas.length) {
+      h += '<div style="text-align:center;padding:14px 4px 6px"><div style="font-size:15px;font-weight:800;margin-bottom:6px">Cadastre sua primeira conta</div>' +
+        '<div style="font-size:12.5px;color:var(--mut);line-height:1.5">Conta corrente, poupança, investimento, cartão ou dinheiro do cofre ' + cofreNome + '. Depois é só informar o saldo de vez em quando.' +
+        (cofre === "pessoal" ? " A conta do BTG pode se atualizar sozinha pelos lançamentos do BTG automático." : "") + "</div></div>";
+    } else {
+      h += '<div style="background:var(--panel2);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:10px">' +
+        '<div style="font-size:11px;color:var(--mut)">Patrimônio líquido · ' + cofreNome + '</div>' +
+        '<div style="font-size:28px;font-weight:800;font-family:ui-monospace,monospace;margin:4px 0 10px;color:' + (d.liquido < 0 ? "var(--neg)" : "var(--ink)") + '">' + moeda(d.liquido) + "</div>" +
+        '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:11px;color:var(--mut)">' +
+        "<div>Contas<br><b style=\"font-size:13px;color:var(--ink)\">" + moeda(d.ativos) + "</b></div>" +
+        "<div>Faturas<br><b style=\"font-size:13px;color:var(--neg)\">" + (d.faturas ? "− " + brl0(d.faturas) : brl0(0)) + "</b></div>" +
+        "<div>Dívidas<br><b style=\"font-size:13px;color:var(--neg)\">" + (d.dividas_restantes ? "− " + brl0(d.dividas_restantes) : brl0(0)) + "</b></div></div>";
+      if (d.serie && d.serie.length >= 2) {
+        var mx = Math.max.apply(null, d.serie.map(function (p) { return Math.abs(p.liquido); })) || 1;
+        h += '<div style="display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:12px">' + d.serie.map(function (p, i) {
+          var alt = Math.max(4, Math.round(Math.abs(p.liquido) / mx * 48));
+          var cor = p.liquido < 0 ? "var(--neg)" : (i === d.serie.length - 1 ? "var(--a1)" : "var(--bd)");
+          return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px"><div title="' + moeda(p.liquido) + '" style="width:100%;height:' + alt + 'px;border-radius:5px 5px 2px 2px;background:' + cor + '"></div><span style="font-size:9.5px;color:var(--mut)">' + MESAB[+p.mes.slice(5, 7) - 1] + "</span></div>";
+        }).join("") + "</div>";
+      } else {
+        h += '<div style="font-size:10.5px;color:var(--mut);margin-top:10px">O gráfico de evolução aparece a partir do segundo mês (uma foto por dia, às 23h55).</div>';
+      }
+      h += "</div>";
+      if (d.avisos && d.avisos.length) h += d.avisos.map(function (a) { return '<div style="font-size:11.5px;color:var(--warn);margin:0 0 6px">⚠️ ' + esc(a) + "</div>"; }).join("");
+      h += d.contas.map(function (c) {
+        var info = c.saldo_tipo === "estimado" ? "Estimado: saldo de " + ddmm(c.base_data) + " + lançamentos do BTG"
+          : c.saldo_tipo === "informado" ? (c.tipo === "cartao" ? "Fatura em aberto, informada em " : "Informado em ") + ddmm(c.base_data)
+          : "Sem saldo informado";
+        var val = c.saldo == null ? "—" : (c.tipo === "cartao" ? "− " + brl0(c.saldo) : moeda(c.saldo));
+        var corv = c.saldo == null ? "var(--mut)" : (c.tipo === "cartao" || c.saldo < 0 ? "var(--neg)" : "var(--ink)");
+        return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)">' +
+          '<div style="flex:1;min-width:0"><b style="font-size:13.5px">' + esc(c.emoji ? c.emoji + " " : "") + esc(c.nome) + "</b>" +
+          '<div style="font-size:11px;color:var(--mut);margin-top:2px">' + esc(nomeTipo(c.tipo)) + (c.banco ? " · " + esc(c.banco) : "") + "<br>" + info + "</div></div>" +
+          '<b style="font-family:ui-monospace,monospace;font-size:13.5px;color:' + corv + '">' + val + "</b>" +
+          '<div style="display:flex;flex-direction:column;gap:4px"><button class="gbtn" data-saldo="' + c.id + '" style="padding:7px 10px;flex:0">Saldo</button>' +
+          '<button class="gbtn" data-edit="' + c.id + '" style="padding:7px 10px;flex:0">Editar</button></div></div>';
+      }).join("");
+    }
+    h += '<button class="gbtn save2" id="patNova" style="width:100%;margin-top:12px">＋ Adicionar conta</button>';
+    body.innerHTML = h;
+    body.querySelector("#patNova").onclick = function () { formConta(null); };
+    body.querySelectorAll("[data-saldo]").forEach(function (b) { b.onclick = function () { formSaldo(conta(b.dataset.saldo)); }; });
+    body.querySelectorAll("[data-edit]").forEach(function (b) { b.onclick = function () { formConta(conta(b.dataset.edit)); }; });
+  }
+  function conta(id) { return dados.contas.find(function (c) { return c.id === id; }); }
+
+  function formConta(c) {
+    var ed = !!c;
+    body.innerHTML = '<div style="font-weight:800;margin-bottom:8px">' + (ed ? "Editar conta" : "Nova conta") + "</div>" +
+      '<div class="field">Nome</div><input class="inp" id="pfNome" maxlength="40" placeholder="Ex.: BTG, Nubank, Poupança" value="' + esc(ed ? c.nome : "") + '">' +
+      '<div class="field">Tipo</div><select class="inp" id="pfTipo">' + TIPOS.map(function (t) { return '<option value="' + t[0] + '"' + (ed && c.tipo === t[0] ? " selected" : "") + ">" + t[1] + "</option>"; }).join("") + "</select>" +
+      '<div class="field">Banco (opcional)</div><input class="inp" id="pfBanco" maxlength="40" value="' + esc(ed ? c.banco || "" : "") + '">' +
+      '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin:12px 0 4px;cursor:pointer"><input type="checkbox" id="pfBtg"' + (ed && c.origem_auto === "btg" ? " checked" : "") + ' style="margin-top:2px">' +
+      "<span>É a conta do BTG automático<br><small style=\"color:var(--mut)\">O saldo se atualiza com as entradas e saídas que o BTG automático lança" + (cofre === "pessoal" ? "" : " (o BTG automático lança no cofre Pessoal)") + ".</small></span></label>" +
+      '<div class="rowbtn"><button class="gbtn" id="pfCancel">Cancelar</button><button class="gbtn save2" id="pfSave">Salvar</button></div>' +
+      (ed ? '<button class="gbtn" id="pfArq" style="width:100%;margin-top:10px;color:var(--neg)">Arquivar conta</button>' : "");
+    body.querySelector("#pfCancel").onclick = desenhar;
+    body.querySelector("#pfSave").onclick = async function () {
+      var nome = body.querySelector("#pfNome").value.trim();
+      if (!nome) { toast("Dê um nome para a conta"); return; }
+      var btn = this; btn.disabled = true; btn.textContent = "Salvando…";
+      try {
+        var p = { nome: nome, tipo: body.querySelector("#pfTipo").value, banco: body.querySelector("#pfBanco").value, btg: body.querySelector("#pfBtg").checked };
+        if (ed) p.id = c.id;
+        var id = await rpc("conta_salvar", { p_cofre: cofre, p_conta: p });
+        toast(ed ? "✅ Conta atualizada" : "✅ Conta criada");
+        dados = await rpc("patrimonio_resumo", { p_cofre: cofre });
+        if (!ed) formSaldo(conta(id)); else desenhar();
+      } catch (e) { btn.disabled = false; btn.textContent = "Salvar"; toast("⚠️ " + e.message); }
+    };
+    if (ed) body.querySelector("#pfArq").onclick = async function () {
+      if (!confirm("Arquivar " + c.nome + "? Ela sai da lista e do total; o histórico de saldos fica guardado.")) return;
+      try { await rpc("conta_arquivar", { p_conta: c.id }); toast("Conta arquivada"); abrir(); }
+      catch (e) { toast("⚠️ " + e.message); }
+    };
+  }
+
+  function formSaldo(c) {
+    if (!c) { desenhar(); return; }
+    var cartao = c.tipo === "cartao";
+    body.innerHTML = '<div style="font-weight:800;margin-bottom:4px">' + esc(c.nome) + "</div>" +
+      '<div style="font-size:11.5px;color:var(--mut);margin-bottom:6px">' + (cartao ? "Quanto está a fatura em aberto?" : "Qual é o saldo desta conta?") +
+      (c.origem_auto === "btg" ? " Depois desta data, o app soma sozinho os lançamentos do BTG automático." : "") + "</div>" +
+      '<div class="field">' + (cartao ? "Fatura em aberto" : "Saldo") + '</div><input class="inp" id="psVal" inputmode="decimal" placeholder="R$ 0,00" value="' + (c.base_valor != null && c.base_data === hoje() ? String(c.base_valor).replace(".", ",") : "") + '">' +
+      '<div class="field">Data</div><input class="inp" id="psData" type="date" max="' + hoje() + '" value="' + hoje() + '">' +
+      '<div class="rowbtn"><button class="gbtn" id="psCancel">Agora não</button><button class="gbtn save2" id="psSave">Salvar saldo</button></div>';
+    body.querySelector("#psCancel").onclick = desenhar;
+    body.querySelector("#psVal").focus();
+    body.querySelector("#psSave").onclick = async function () {
+      var v = num(body.querySelector("#psVal").value);
+      if (v == null) { toast("Digite um valor"); return; }
+      if (cartao && v < 0) { toast("Fatura é um valor positivo"); return; }
+      var btn = this; btn.disabled = true; btn.textContent = "Salvando…";
+      try {
+        await rpc("saldo_informar", { p_conta: c.id, p_valor: v, p_data: body.querySelector("#psData").value || hoje() });
+        toast("✅ Saldo salvo");
+        dados = await rpc("patrimonio_resumo", { p_cofre: cofre });
+        desenhar();
+      } catch (e) { btn.disabled = false; btn.textContent = "Salvar saldo"; toast("⚠️ " + e.message); }
+    };
+  }
+
+  window.RFNpat = { open: abrir };
+})();
