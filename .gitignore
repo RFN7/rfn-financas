@@ -5,10 +5,6 @@ dist/
 # ambiente
 .env
 .env.*
-!.env.example
-# firebase
-.firebase/
-firebase-debug.log
 # SO / editores
 .DS_Store
 Thumbs.db
@@ -17,3 +13,6 @@ Thumbs.db
 # testes
 test-results/
 playwright-report/
+# supabase cli
+supabase/.temp/
+supabase/.branches/

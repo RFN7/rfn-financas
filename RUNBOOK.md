@@ -1,0 +1,50 @@
+# RUNBOOK — o que fazer quando algo quebra
+
+Painel do Supabase: https://supabase.com/dashboard/project/lckyrmhlrvuprkbqapez
+
+## 1. "Não consigo entrar" (login)
+- O link do e-mail vale **uma vez** e por pouco tempo; use sempre o **e-mail mais recente**.
+- O plano grátis limita os e-mails de login (poucos por hora). Erro "rate limit": esperar ~1 h.
+- Se o link levar a uma página 404, ver **Auth → URL Configuration**: Site URL = `https://rfn7.github.io/rfn-financas/painel.html` e Redirect URL `https://rfn7.github.io/rfn-financas/**`.
+- No iPhone, o ícone deve abrir no **Safari** (não como "App Web"), onde a sessão fica guardada.
+
+## 2. "Sumiu um lançamento" / cofre estragado
+Toda alteração do `ledger` guarda o estado anterior em `ledger_history`.
+```sql
+-- últimas versões do cofre Pessoal
+select hist_id, changed_at, op, jsonb_array_length(data->'entries') as lancamentos
+from ledger_history where ledger_id = 'rfn7-pessoal-Zx91Kd4mQ8v7'
+order by changed_at desc limit 20;
+```
+Para restaurar, copiar o `data` da versão escolhida para o `ledger` (a restauração também fica no histórico). Fazer pelo SQL Editor do Supabase, conferindo antes.
+
+## 3. Lançamentos do BTG pararam
+1. Abrir https://script.google.com → projeto "Projeto sem título" (Automação BTG → App) → **Execuções**.
+2. Erro 401/403: o token foi revogado ou está errado. Gerar um novo (seção 4) e colocar em **Configurações do projeto → Propriedades do script → `RFN_DEVICE_TOKEN`**.
+3. Os e-mails só ganham a etiqueta "RFN-lançado" quando a gravação dá certo, então nada se perde: na próxima execução eles entram.
+
+## 4. Criar ou revogar um token de dispositivo
+- Gerar: `openssl rand -hex 24` e prefixar com `rfn_dev_`. Gravar **só o hash**:
+```sql
+insert into device_tokens (user_id, label, token_hash, scopes)
+select id, 'Nome do dispositivo', encode(extensions.digest('<TOKEN>', 'sha256'), 'hex'), array['quickadd:pessoal']
+from auth.users where email = '<email do dono>';
+```
+- Revogar: `update device_tokens set revoked_at = now() where label = '...';`
+- Escopos: `<função>:<cofre>` ou `<função>:*` (ex.: `btgingest:pessoal`).
+
+## 5. Trocar a chave do Gemini
+1. Criar a nova em https://aistudio.google.com/api-keys.
+2. Supabase → Edge Functions → Secrets → substituir `GEMINI_API_KEY` (as funções passam a usar sozinhas).
+3. Testar a leitura de fatura no painel; depois apagar a chave antiga no AI Studio.
+
+## 6. Uma publicação quebrou o site
+- Páginas: no GitHub, abrir o pull request do problema → **Revert** → merge. O Pages volta em ~1 min.
+- Função: `git checkout <commit-bom> -- supabase/functions/<nome>` e `scripts/deploy-functions.sh <nome>`.
+
+## 7. Checagem de segurança rápida
+```bash
+# deve responder [] (lista vazia): ninguém lê o banco sem login
+curl -s "https://lckyrmhlrvuprkbqapez.supabase.co/rest/v1/ledger?select=id" \
+  -H "apikey: <anon key de rfn-auth.js>" -H "Authorization: Bearer <anon key>"
+```
