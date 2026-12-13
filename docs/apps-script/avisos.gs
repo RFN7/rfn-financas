@@ -1,0 +1,47 @@
+// RFN Finanças · avisos de vencimento por e-mail (Fase 3.5, ADR 0003).
+// Arquivo "avisos.gs" do Apps Script que já lê os e-mails do BTG ("Projeto sem título").
+// Precisa da propriedade do script RFN_AVISOS_TOKEN (token de dispositivo com escopo avisos:*;
+// o valor fica no Chaves do Mac como "RFN token Apps Script Avisos", nunca neste arquivo).
+// Gatilho: rfnAvisosDiario, todo dia entre 8h e 9h (instale uma vez com instalarGatilhoAvisos).
+// O script só lê a lista e manda um e-mail para o próprio dono; não paga nem marca nada.
+
+var RFN_AVISOS_URL = 'https://lckyrmhlrvuprkbqapez.supabase.co/functions/v1/avisos';
+
+function rfnAvisosChamar_(action) {
+  var tok = PropertiesService.getScriptProperties().getProperty('RFN_AVISOS_TOKEN');
+  if (!tok) throw new Error('Falta a propriedade do script RFN_AVISOS_TOKEN');
+  var r = UrlFetchApp.fetch(RFN_AVISOS_URL, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-rfn-device': tok }, payload: JSON.stringify({ action: action })
+  });
+  if (r.getResponseCode() !== 200) throw new Error('avisos ' + action + ': HTTP ' + r.getResponseCode() + ' ' + r.getContentText());
+  return JSON.parse(r.getContentText());
+}
+
+function rfnAvisosDiario() {
+  // 1) prévia (não registra) → 2) envia o e-mail → 3) só então registra, para não perder aviso se o envio falhar
+  var d = rfnAvisosChamar_('previa');
+  if (!d.itens || !d.itens.length) return;
+  var brl = function (v) { return 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var linhas = d.itens.map(function (i) {
+    var cofre = i.cofre === 'casa' ? '🏠 Casa' : '👤 Pessoal';
+    if (i.tipo === 'meta') return '<li>' + cofre + ' · 🎯 <b>' + esc(i.nome) + '</b>: ' + i.pct + '% do limite do mês (' + brl(i.valor) + ')</li>';
+    var q = i.dias === 0 ? 'vence <b>hoje</b>' : i.dias === 1 ? 'vence <b>amanhã</b>' : 'vence em ' + i.dias + ' dias (' + i.vence.slice(8, 10) + '/' + i.vence.slice(5, 7) + ')';
+    return '<li>' + cofre + ' · 🧾 <b>' + esc(i.nome) + '</b> · ' + brl(i.valor) + ' · ' + q + '</li>';
+  });
+  var n = d.itens.length;
+  MailApp.sendEmail({
+    to: Session.getEffectiveUser().getEmail(),
+    subject: 'RFN Finanças: ' + n + (n === 1 ? ' aviso' : ' avisos') + ' para hoje',
+    htmlBody: '<p>Olá! Isto vence em breve:</p><ul>' + linhas.join('') + '</ul>' +
+      '<p><a href="https://rfn7.github.io/rfn-financas/painel.html">Abrir o painel</a> para marcar como pago.</p>' +
+      '<p style="color:#888;font-size:12px">Cada aviso sai uma vez por mês. Para mudar ou desligar: Ferramentas › Contas a vencer › Avisos por e-mail.</p>'
+  });
+  rfnAvisosChamar_('pendentes');
+}
+
+function instalarGatilhoAvisos() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'rfnAvisosDiario') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('rfnAvisosDiario').timeBased().everyDays(1).atHour(8).inTimezone('America/Sao_Paulo').create();
+}

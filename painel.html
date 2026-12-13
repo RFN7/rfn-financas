@@ -513,6 +513,7 @@ body{background:var(--bg);color:var(--ink);font-family:"Plus Jakarta Sans",syste
 <div class="toast" id="toast"></div>
 <script src="rfn-auth.js"></script>
 <script src="js/patrimonio.js"></script>
+<script src="js/avisos.js"></script>
 <script>
 const SB="https://lckyrmhlrvuprkbqapez.supabase.co";
 const KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxja3lybWhscnZ1cHJrYnFhcGV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ0MTg3NDEsImV4cCI6MjA5OTk5NDc0MX0.Mou5NqTynvHPj5g1C2DT_lx8PyZ-353JBSL0K80bJK4";
@@ -1142,6 +1143,7 @@ RFN.ready().then(load);
     else h=list.map(function(x){var pill=x.diff<0?'r':(x.diff<=3?'o':'g');var lbl=x.diff<0?'atrasada':(x.diff===0?'vence hoje':(x.diff===1?'amanhã':'em '+x.diff+' dias'));var sub=x.dd?(x.diff<0?'venceu dia '+String(x.dd).padStart(2,'0'):'vence dia '+String(x.dd).padStart(2,'0')):'sem data';return '<div class="trow"><div class="em">'+(x.b.emoji||'🧾')+'</div><div class="m"><b>'+x.b.name+'</b><small>'+sub+'</small></div><div class="a" style="color:var(--neg)">'+brl0(x.b.amount)+'</div><span class="tpill '+pill+'">'+lbl+'</span></div>';}).join('');
     var bd=openS(shVenc,'⏰ Contas a vencer',h);
     if(list.length)bd.innerHTML+='<button class="gb alt" id="vencAbrir" style="margin-top:14px">Abrir Contas do mês</button>',ge('vencAbrir').onclick=function(){shVenc.classList.remove('show');if(window.openContas)openContas();};
+    if(window.RFNavisos)RFNavisos.montar(bd);
   }
 
   /* 4. Pode gastar hoje */

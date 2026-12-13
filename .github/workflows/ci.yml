@@ -62,7 +62,7 @@ jobs:
           echo "leitura anônima: $r"; [ "$r" = "[]" ] || { echo "::error::banco aberto para leitura anônima"; exit 1; }
           c=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH "$SB/rest/v1/ledger?id=eq.ci-teste-inexistente" -H "apikey: $A" -H "Authorization: Bearer $A" -H 'content-type: application/json' -d '{"modified":null}')
           echo "escrita anônima: HTTP $c"; [ "$c" = "401" ] || [ "$c" = "403" ] || { echo "::error::escrita anônima não foi negada ($c)"; exit 1; }
-          for f in quickadd btgingest analyze; do
+          for f in quickadd btgingest analyze avisos; do
             c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SB/functions/v1/$f" -H 'content-type: application/json' -H 'x-rfn-key: rfn-tap-a7Fk29Lm' -d '{"action":"summary"}')
             echo "função $f com chave antiga: HTTP $c"; [ "$c" = "401" ] || { echo "::error::$f aceitou chave antiga ($c)"; exit 1; }
           done
@@ -81,4 +81,7 @@ jobs:
           conta_salvar {"p_cofre":"casa","p_conta":{"nome":"ci","tipo":"outro"}}
           conta_arquivar {"p_conta":"$U"}
           saldo_informar {"p_conta":"$U","p_valor":1}
+          avisos_config_ler {"p_cofre":"casa"}
+          avisos_config_salvar {"p_cofre":"casa","p_cfg":{"ligado":true}}
+          avisos_pendentes {"p_user":"$U","p_registrar":true}
           RPC

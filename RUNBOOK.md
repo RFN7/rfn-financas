@@ -56,3 +56,9 @@ select jobname, schedule, active from cron.job;
 select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;
 select fin.registrar_patrimonio();   -- roda a foto na hora
 ```
+
+## Avisos por e-mail não chegam
+1. Painel › Ferramentas › Contas a vencer › Avisos por e-mail: o cofre está com "Avisar neste cofre" ligado? "Ver prévia de hoje" mostra itens?
+2. Apps Script "Projeto sem título" › Acionadores: existe `rfnAvisosDiario` diário (8h)? › Execuções: houve erro?
+3. Propriedade do script `RFN_AVISOS_TOKEN` (valor no Chaves do Mac: "RFN token Apps Script Avisos"). Token revogado/errado dá HTTP 401 na execução.
+4. Cada item sai uma vez por mês (`fin.avisos_enviados`). Para reenviar um aviso, apague a linha dele no SQL Editor.
