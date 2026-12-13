@@ -1,4 +1,6 @@
-# Plano da Fase 3 (construção), a aprovar depois do protótipo
+# Plano da Fase 3 (construção)
+
+**Situação em 13/12/2026: concluída** (PRs #4 a #8 e o fechamento). Falta só o passo do dono no Apps Script dos avisos (autorizar e criar o gatilho) e cadastrar contas/limites reais.
 
 Um PR por etapa, com CI verde e a sua conferência antes do merge. Nada existente é removido.
 

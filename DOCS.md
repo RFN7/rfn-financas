@@ -1,6 +1,6 @@
 # RFN Finanças — Documentação técnica
 
-Atualizado em 13/12/2026 (Fase 1). Descreve o app **como ele roda hoje**.
+Atualizado em 13/12/2026 (Fase 3). Descreve o app **como ele roda hoje**.
 
 ## 1. Componentes
 
@@ -9,9 +9,12 @@ Atualizado em 13/12/2026 (Fase 1). Descreve o app **como ele roda hoje**.
 | Páginas estáticas | GitHub Pages, repositório `RFN7/rfn-financas`, branch `main` | `painel.html`, `pessoal.html`, `gasto.html`, `index.html` |
 | Login | `rfn-auth.js` + Supabase Auth | Link mágico por e-mail; sessão em `localStorage` (`rfn.auth.v1`), renovada sozinha |
 | Banco | Supabase `financas-rf` (`lckyrmhlrvuprkbqapez`), Postgres | `public.ledger`: uma linha por cofre, com todo o estado em JSON |
-| Funções | Supabase Edge Functions (Deno) | `quickadd`, `analyze`, `btgingest` (ativas), `pluggy` (desativada, 410) |
+| Funções | Supabase Edge Functions (Deno) | `quickadd`, `analyze`, `btgingest`, `avisos` (ativas), `pluggy` (desativada, 410) |
+| Dados novos (Fase 3) | schema `fin` no mesmo Postgres | Contas, saldos, patrimônio mensal, limites por categoria, avisos. Lido pelo painel só por funções do banco (`/rest/v1/rpc/...`) |
+| Agendamento | `pg_cron` no Supabase | `rfn-patrimonio-diario`, 02:55 UTC (23h55 em Brasília): foto do patrimônio do mês |
 | IA | Google Gemini (chave só no secret `GEMINI_API_KEY`) | Ler faturas e recibos, entender frases, categorizar Pix |
 | Automação BTG | Google Apps Script na conta do dono ("Automação BTG → App") | A cada 15 min lê e-mails do BTG e lança Pix no cofre Pessoal |
+| Avisos por e-mail | Mesmo Apps Script, arquivo `avisos.gs` (cópia em `docs/apps-script/`) | Todo dia às 8h pede a lista à função `avisos` e manda um e-mail ao dono pelo Gmail (MailApp) |
 
 ## 2. Dados
 
@@ -56,6 +59,32 @@ Semântica de `Entry`: `parc:1` = avulso (só no mês de `date`); `parc:N` = par
 | `ledger_history` | Cópia do estado **anterior** a cada UPDATE/DELETE no `ledger` (gatilho `trg_ledger_snapshot`) |
 | Tabelas antigas | Vazias e fechadas; ver `supabase/legacy/` |
 
+### 2.4 Schema `fin` (Fase 3, ADR 0002)
+
+Os lançamentos **continuam no JSON** do `ledger`; o `fin` guarda só o que é novo. Não é exposto na API REST: o painel usa funções do banco em `public`.
+
+| Objeto | Para quê |
+|---|---|
+| `fin.contas` | Contas do cofre (corrente, poupança, investimento, cartão, carteira, outro); no máximo uma com `origem_auto = 'btg'` por cofre |
+| `fin.saldos` | Saldo informado por conta e dia (`unique(conta_id, data)`) |
+| `fin.patrimonio_mensal` | Foto do mês: ativos, faturas, dívidas, líquido (gravada só pelo `pg_cron`) |
+| `fin.metas_categoria` | Limite por categoria (Orçamento) e `% de aviso` |
+| `fin.avisos_config` | Avisos ligados, dias de antecedência e tipos, por cofre |
+| `fin.avisos_enviados` | O que já foi avisado (cada item uma vez por mês) |
+| `fin.v_lancamentos` | Visão dos lançamentos do JSON em linhas (security invoker: respeita o RLS do `ledger`) |
+
+**Funções do banco chamadas pelo painel** (security invoker, só `authenticated`):
+
+| Função | Tela |
+|---|---|
+| `metas_listar(p_cofre)`, `metas_salvar(p_cofre, p_metas)` | Orçamento |
+| `patrimonio_resumo(p_cofre)`, `conta_salvar(p_cofre, p_conta)`, `conta_arquivar(p_conta)`, `saldo_informar(p_conta, p_valor, p_data)` | Patrimônio |
+| `avisos_config_ler(p_cofre)`, `avisos_config_salvar(p_cofre, p_cfg)` (só o dono grava) | Contas a vencer › Avisos |
+
+Só o servidor executa (security definer, sem acesso pelo app): `avisos_pendentes(p_user, p_registrar)` (função `avisos`) e `fin.registrar_patrimonio()` (`pg_cron`).
+
+**Saldo estimado do BTG (ADR 0005):** último saldo informado da conta marcada como BTG + entradas − saídas com `src = "btg"` de data posterior. **Patrimônio líquido** = contas − faturas de cartão − dívidas parceladas restantes.
+
 ## 3. Segurança
 
 - **RLS no `ledger`:** usuário autenticado lê se for membro do cofre (`ledger_select_members`) e altera se for `owner`/`member` (`ledger_update_members`). **Não existe acesso anônimo** (removido na Fase 0) nem INSERT pelo app.
@@ -64,11 +93,11 @@ Semântica de `Entry`: `parc:1` = avulso (só no mês de `date`); `parc:N` = par
   2. **Token de dispositivo** (`x-rfn-device`), procurado pelo hash em `device_tokens`, com escopo obrigatório (ex.: `btgingest:pessoal`);
   A chave fixa antiga (`x-rfn-key`) foi removida do código em 13/12/2026.
 - Leitura = qualquer membro; escrita = `owner`/`member`. Ações de leitura do `quickadd`: `summary`, `recent`, `boxes`, `bills`, `csv`, `receipt`.
-- **Segredos:** só nos secrets das Edge Functions (`GEMINI_API_KEY`) e nas Propriedades do Apps Script (`RFN_DEVICE_TOKEN`). Nunca no código: o repositório é público.
+- **Segredos:** só nos secrets das Edge Functions (`GEMINI_API_KEY`) e nas Propriedades do Apps Script (`RFN_DEVICE_TOKEN`, `RFN_AVISOS_TOKEN`). Nunca no código: o repositório é público.
 - **Auth:** cadastro de novos usuários desligado; redirecionamento permitido só para `https://rfn7.github.io/rfn-financas/**`.
 - **CORS das funções:** `https://rfn7.github.io`, `http://localhost:8080`, `http://127.0.0.1:8080`.
 
-Tokens ativos (13/12/2026): `Apps Script BTG (Gmail)` com escopo `btgingest:pessoal`. O token do Atalho do iPhone foi revogado (substituído pela página `gasto.html`).
+Tokens ativos (13/12/2026): `Apps Script BTG (Gmail)` com escopo `btgingest:pessoal` e `Apps Script Avisos (Gmail)` com escopo `avisos:*`. O token do Atalho do iPhone foi revogado (substituído pela página `gasto.html`).
 
 ## 4. Funções
 
@@ -77,9 +106,10 @@ Tokens ativos (13/12/2026): `Apps Script BTG (Gmail)` com escopo `btgingest:pess
 | `quickadd` | `add` (padrão), `parse`, `receipt`, `summary`, `recent`, `undo`, `edit`, `boxes`, `box_add`, `box_new`, `bills`, `bill_new/edit/del/toggle`, `debt_new/pay/del`, `csv` | painel, gasto.html |
 | `analyze` | leitura de fatura (imagens/PDF → `{itens:[…]}`) ou texto livre (`mode:"text"`) | painel (importar fatura, IA) |
 | `btgingest` | `ingest` (lista de Pix com `ext` para não duplicar), `check` | Apps Script BTG |
+| `avisos` | `previa` (lista sem registrar), `pendentes` (lista e registra; só token `avisos:*`) | painel (prévia), Apps Script (8h) |
 | `pluggy` | nenhuma (responde 410) | ninguém |
 
-Todas gravam com a service role, mantendo `updatedAt = max(atual, agora) + 1`.
+As que gravam no cofre usam a service role, mantendo `updatedAt = max(atual, agora) + 1`. A `avisos` só lê o cofre e grava em `fin.avisos_enviados`.
 
 ## 5. Regras do app que não podem quebrar
 
