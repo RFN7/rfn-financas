@@ -64,7 +64,11 @@ Em vez de Edge Function, o painel chama `public.metas_listar(p_cofre)` e `public
 
 ---
 
-## `patrimonio` (escopo `patrimonio:<cofre>`)
+## `patrimonio`: feita como funções do banco (Fase 3.4)
+
+O painel (`js/patrimonio.js`) chama `patrimonio_resumo(p_cofre)`, `conta_salvar(p_cofre, p_conta)`, `conta_arquivar(p_conta)` e `saldo_informar(p_conta, p_valor, p_data)` via `/rest/v1/rpc`, todas `security invoker`. A foto mensal é gravada por `fin.registrar_patrimonio()` (security definer), agendada no `pg_cron` como `rfn-patrimonio-diario` às 02:55 UTC (23:55 em Brasília). Migration `20261213150105_fase3_patrimonio.sql`.
+
+### (registro) contrato original de `patrimonio`
 
 | `action` | Precisa | Faz |
 |---|---|---|

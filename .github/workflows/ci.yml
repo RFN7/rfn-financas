@@ -70,7 +70,15 @@ jobs:
             c=$(curl -s -o /dev/null -w '%{http_code}' "$SB/rest/v1/$t?select=*" -H "apikey: $A" -H "Authorization: Bearer $A" -H "Accept-Profile: fin")
             echo "schema fin, $t anônimo: HTTP $c"; [ "$c" != "200" ] || { echo "::error::fin.$t aberto para anônimo"; exit 1; }
           done
-          for f in metas_listar metas_salvar; do
-            c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SB/rest/v1/rpc/$f" -H "apikey: $A" -H "Authorization: Bearer $A" -H 'content-type: application/json' -d '{"p_cofre":"casa","p_metas":{}}')
-            echo "rpc $f anônimo: HTTP $c"; [ "$c" = "401" ] || [ "$c" = "403" ] || [ "$c" = "404" ] || { echo "::error::rpc $f aceitou anônimo ($c)"; exit 1; }
-          done
+          U=00000000-0000-0000-0000-000000000000
+          while read -r f body; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SB/rest/v1/rpc/$f" -H "apikey: $A" -H "Authorization: Bearer $A" -H 'content-type: application/json' -d "$body")
+            echo "rpc $f anônimo: HTTP $c"; [ "$c" = "401" ] || [ "$c" = "403" ] || { echo "::error::rpc $f não negou anônimo ($c)"; exit 1; }
+          done <<RPC
+          metas_listar {"p_cofre":"casa"}
+          metas_salvar {"p_cofre":"casa","p_metas":{}}
+          patrimonio_resumo {"p_cofre":"casa"}
+          conta_salvar {"p_cofre":"casa","p_conta":{"nome":"ci","tipo":"outro"}}
+          conta_arquivar {"p_conta":"$U"}
+          saldo_informar {"p_conta":"$U","p_valor":1}
+          RPC

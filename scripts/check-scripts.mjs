@@ -1,4 +1,4 @@
-// Confere a sintaxe de todo <script> inline das páginas e dos .js da raiz.
+// Confere a sintaxe de todo <script> inline das páginas, dos .js da raiz e de js/.
 // Uso: node scripts/check-scripts.mjs
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -23,5 +23,6 @@ for (const f of readdirSync(".").filter((f) => f.endsWith(".html"))) {
   }
 }
 for (const f of readdirSync(".").filter((f) => f.endsWith(".js"))) check(f, readFileSync(f, "utf8"));
+for (const f of readdirSync("js").filter((f) => f.endsWith(".js"))) check("js/" + f, readFileSync(join("js", f), "utf8"));
 console.log(failed ? `\n${failed} script(s) com erro de sintaxe` : `✓ ${checked} scripts sem erro de sintaxe`);
 process.exit(failed ? 1 : 0);
