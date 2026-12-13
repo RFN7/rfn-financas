@@ -1,5 +1,6 @@
 -- =====================================================================
--- RASCUNHO DA FASE 2. NÃO APLICAR.
+-- DESENHO DA FASE 2. Já aplicado (13/12/2026) como
+-- supabase/migrations/20261213134842_fase3_fin_schema.sql: a migration é a fonte da verdade.
 -- Desenho do schema `fin` para as 4 novidades (ADR 0002, 0003, 0005).
 -- Na Fase 3 vira migration em supabase/migrations/, depois de aprovado,
 -- e é testado no CI antes de ir para o banco.
