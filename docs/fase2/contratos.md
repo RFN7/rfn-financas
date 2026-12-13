@@ -97,7 +97,18 @@ O painel (`js/patrimonio.js`) chama `patrimonio_resumo(p_cofre)`, `conta_salvar(
 
 ---
 
-## `avisos` (escopo `avisos:*`, chamada pelo Apps Script)
+## `avisos`: feita na Fase 3.5
+
+- Configuração: funções do banco `avisos_config_ler(p_cofre)` e `avisos_config_salvar(p_cofre, p_cfg)` (security invoker; só o dono do cofre altera), chamadas pelo painel em Ferramentas › Contas a vencer (`js/avisos.js`).
+- Lista: Edge Function `avisos` → `public.avisos_pendentes(p_user, p_registrar)` (security definer, só `service_role` executa).
+  - `action: "previa"`: sessão do painel ou token; não registra.
+  - `action: "pendentes"`: só token de dispositivo com escopo `avisos:*` ("Apps Script Avisos (Gmail)"); registra em `fin.avisos_enviados`.
+- Itens: `tipo` `conta` (todas as contas do mês com `dueDay`, fixas ou não) e `meta`. **Parcelas ficaram de fora**: o app não tem tela de dívidas com data de vencimento (o JSON `debts` está vazio e não tem dia).
+- Conta atrasada não entra no e-mail: o aviso é para o que vence de hoje até `dias_antes`.
+- Apps Script: `docs/apps-script/avisos.gs` (prévia → envia → registra), gatilho diário às 8h.
+- Migration `20261213152414_fase3_avisos.sql`.
+
+### (registro) contrato original de `avisos` (escopo `avisos:*`, chamada pelo Apps Script)
 
 | `action` | Quem chama | Faz |
 |---|---|---|
