@@ -1,0 +1,32 @@
+name: Coleta Tesouro Direto
+
+# Fase 4.4: baixa o arquivo público de preços e taxas do Tesouro Direto e manda os últimos dias
+# para o banco (edge function mktingest). Só leitura na fonte; só grava dados públicos em mkt.tesouro.
+on:
+  schedule:
+    - cron: "15 11 * * 1-5"   # 08h15 em Brasília, dias úteis
+    - cron: "15 22 * * 1-5"   # 19h15
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: "Quantos dias para trás enviar (400 = ~13 meses)"
+        default: "10"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tesouro
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Coletar e enviar
+        env:
+          RFN_MKT_TOKEN: ${{ secrets.RFN_MKT_TOKEN }}
+          DIAS: ${{ github.event.inputs.dias || '10' }}
+        run: python3 -I scripts/tesouro_coleta.py

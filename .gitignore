@@ -16,3 +16,4 @@ playwright-report/
 # supabase cli
 supabase/.temp/
 supabase/.branches/
+__pycache__/

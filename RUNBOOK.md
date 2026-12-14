@@ -71,3 +71,10 @@ select mkt.coletar_bcb();                       -- coleta na hora
 select mkt.coletar_bcb(current_date - 400);     -- recarrega ~13 meses
 ```
 HTTP 404 "Value(s) not found" numa série mensal é normal só se o período pedido não tiver dado novo; a coleta seguinte pega. Fora do ar do Banco Central: o painel mostra a data do último dado e o aviso, nunca um número inventado.
+
+## 11. Tesouro Direto desatualizado
+A coleta é o workflow **Coleta Tesouro Direto** (Actions do GitHub, dias úteis 08h15 e 19h15).
+- Rodar na hora: Actions › Coleta Tesouro Direto › Run workflow (campo `dias`: 10; 400 recarrega ~13 meses).
+- "cabeçalho do arquivo mudou": o Tesouro alterou o formato do CSV; ajustar `scripts/tesouro_coleta.py`.
+- 401/403 da `mktingest`: o token foi revogado ou trocado; gerar outro, gravar o hash em `device_tokens` (escopo `mktingest:*`) e atualizar o Secret `RFN_MKT_TOKEN`.
+- Conferir no SQL: `select data, count(*) from mkt.tesouro group by 1 order by 1 desc limit 5;`
