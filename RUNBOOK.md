@@ -78,3 +78,9 @@ A coleta é o workflow **Coleta Tesouro Direto** (Actions do GitHub, dias úteis
 - "cabeçalho do arquivo mudou": o Tesouro alterou o formato do CSV; ajustar `scripts/tesouro_coleta.py`.
 - 401/403 da `mktingest`: o token foi revogado ou trocado; gerar outro, gravar o hash em `device_tokens` (escopo `mktingest:*`) e atualizar o Secret `RFN_MKT_TOKEN`.
 - Conferir no SQL: `select data, count(*) from mkt.tesouro group by 1 order by 1 desc limit 5;`
+
+## 12. Cotações da B3 desatualizadas
+A coleta é o workflow **Coleta B3** (dias úteis 20h30 e 08h). O arquivo do dia costuma sair à noite; antes disso a B3 responde 404 e o dia é pulado.
+- Rodar na hora: Actions › Coleta B3 › Run workflow (`dias`: 7; 45 recarrega ~1 mês).
+- "arquivo sem o cabeçalho COTAHIST": a B3 mudou o arquivo ou o endereço; conferir `scripts/b3_coleta.py`.
+- Conferir no SQL: `select data, count(*) from mkt.b3_cotacoes group by 1 order by 1 desc limit 5;`

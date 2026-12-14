@@ -4,6 +4,7 @@ import { authorize, AuthError, corsHeaders } from "../_shared/auth.ts";
 // Só aceita token de dispositivo com escopo mktingest:* (nunca sessão de usuário).
 // Só grava em mkt.* (dados públicos). Não toca em lançamento, conta ou cofre.
 //   fonte "tesouro": { linhas: [{tipo, vencimento, data, taxa_compra, taxa_venda, pu_compra, pu_venda, pu_base}] }
+//   fonte "b3":      { linhas: [{ticker, data, nome, bdi, abertura, maxima, minima, fechamento, negocios, volume}] } (COTAHIST)
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_SVC = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -21,22 +22,26 @@ Deno.serve(async (req) => {
     catch (e) { if (e instanceof AuthError) return j({ error: e.message }, e.status); throw e; }
     if (who.kind !== "device") return j({ error: "só a coleta automática envia dados de mercado" }, 403);
     const inp = await req.json().catch(() => null);
-    if (!inp || inp.fonte !== "tesouro") return j({ error: "fonte deve ser tesouro" }, 400);
+    const fonte = inp && inp.fonte;
+    if (fonte !== "tesouro" && fonte !== "b3") return j({ error: "fonte deve ser tesouro ou b3" }, 400);
     const linhas = inp.linhas;
     if (!Array.isArray(linhas) || linhas.length === 0 || linhas.length > 5000) return j({ error: "linhas: lista de 1 a 5000" }, 400);
-    const campos = ["taxa_compra", "taxa_venda", "pu_compra", "pu_venda", "pu_base"];
+    const campos = fonte === "tesouro"
+      ? ["taxa_compra", "taxa_venda", "pu_compra", "pu_venda", "pu_base"]
+      : ["abertura", "maxima", "minima", "fechamento", "negocios", "volume"];
     for (const l of linhas) {
-      const ok = l && typeof l.tipo === "string" && /^Tesouro [\p{L}\d +]{1,60}$/u.test(l.tipo) &&
-        DATA.test(String(l.vencimento)) && DATA.test(String(l.data)) &&
-        campos.every((c) => NUM.test(String(l[c] ?? "")));
+      const ok = l && DATA.test(String(l.data)) && campos.every((c) => NUM.test(String(l[c] ?? ""))) && (fonte === "tesouro"
+        ? typeof l.tipo === "string" && /^Tesouro [\p{L}\d +]{1,60}$/u.test(l.tipo) && DATA.test(String(l.vencimento))
+        : /^[A-Z0-9]{4,12}$/.test(String(l.ticker)) && ["02", "12", "14"].includes(l.bdi) && String(l.fechamento ?? "") !== "" &&
+          typeof (l.nome ?? "") === "string" && String(l.nome ?? "").length <= 40);
       if (!ok) return j({ error: "linha inválida", linha: l }, 400);
     }
-    const r = await fetch(`${SB_URL}/rest/v1/rpc/tesouro_ingerir`, {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/${fonte === "tesouro" ? "tesouro_ingerir" : "b3_ingerir"}`, {
       method: "POST",
       headers: { apikey: SB_SVC, Authorization: `Bearer ${SB_SVC}`, "Content-Type": "application/json" },
       body: JSON.stringify({ p_linhas: linhas }),
     });
-    if (!r.ok) { console.error("tesouro_ingerir", r.status, await r.text()); return j({ error: "falha ao gravar" }, 502); }
+    if (!r.ok) { console.error("ingerir", fonte, r.status, await r.text()); return j({ error: "falha ao gravar" }, 502); }
     return j(await r.json());
   } catch (e) {
     console.error("mktingest", e);

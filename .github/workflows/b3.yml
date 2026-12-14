@@ -1,0 +1,32 @@
+name: Coleta B3
+
+# Fase 4.5: baixa o arquivo oficial diário de cotações da B3 (COTAHIST) e manda ações, FIIs e ETFs
+# para o banco (edge function mktingest). Só leitura na fonte; só grava dados públicos em mkt.b3_cotacoes.
+on:
+  schedule:
+    - cron: "30 23 * * 1-5"   # 20h30 em Brasília, depois do pregão
+    - cron: "0 11 * * 2-6"    # 08h do dia seguinte, para pegar o que saiu tarde
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: "Quantos dias corridos para trás (45 = ~1 mês de pregões)"
+        default: "7"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: b3
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Coletar e enviar
+        env:
+          RFN_MKT_TOKEN: ${{ secrets.RFN_MKT_TOKEN }}
+          DIAS: ${{ github.event.inputs.dias || '7' }}
+        run: python3 -I scripts/b3_coleta.py
