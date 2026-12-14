@@ -21,7 +21,9 @@
   ov.querySelector("#patClose").onclick = function () { ov.classList.remove("show"); };
   ov.addEventListener("click", function (ev) { if (ev.target === ov) ov.classList.remove("show"); });
 
-  var dados = null, ref = null;
+  var dados = null, ref = null, titulos = null;
+  var qtdTxt = function (q) { return Number(q).toLocaleString("pt-BR", { maximumFractionDigits: 4 }); };
+  var brl2 = function (v) { return Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); };
 
   async function rpc(fn, args) {
     var r = await RFN.fetch(SB + "/rest/v1/rpc/" + fn, { method: "POST", body: JSON.stringify(args) });
@@ -31,6 +33,9 @@
       if (/contas_uma_btg_por_cofre/.test(m)) m = "Já existe uma conta do BTG automático neste cofre.";
       else if (/cartao nao pode/.test(m)) m = "Cartão não pode ser a conta do BTG automático.";
       else if (/data no futuro/.test(m)) m = "A data do saldo não pode ser no futuro.";
+      else if (/so em conta de investimento/.test(m)) m = "Título do Tesouro só em conta do tipo Investimento (e fora do BTG automático).";
+      else if (/quantidade do titulo/.test(m)) m = "Quantidade do título inválida.";
+      else if (/titulo do tesouro nao encontrado/.test(m)) m = "Título do Tesouro não encontrado.";
       throw new Error(m || "Falha (HTTP " + r.status + ")");
     }
     return t ? JSON.parse(t) : null;
@@ -78,7 +83,9 @@
       h += "</div>";
       if (d.avisos && d.avisos.length) h += d.avisos.map(function (a) { return '<div style="font-size:11.5px;color:var(--warn);margin:0 0 6px">⚠️ ' + esc(a) + "</div>"; }).join("");
       h += d.contas.map(function (c) {
-        var info = c.saldo_tipo === "estimado" ? "Estimado: saldo de " + ddmm(c.base_data) + " + lançamentos do BTG"
+        var info = c.saldo_tipo === "tesouro" ? "Estimado: " + esc(c.tesouro.tipo) + " " + c.tesouro.vencimento.slice(0, 4) + ", " + qtdTxt(c.tesouro.quantidade) + " × " + brl2(c.tesouro.pu) + " (resgate de " + ddmm(c.tesouro.pu_data) + ", antes do IR)"
+          : c.tesouro ? "Título " + esc(c.tesouro.tipo) + " " + c.tesouro.vencimento.slice(0, 4) + " sem preço ainda"
+          : c.saldo_tipo === "estimado" ? "Estimado: saldo de " + ddmm(c.base_data) + " + lançamentos do BTG"
           : c.saldo_tipo === "informado" ? (c.tipo === "cartao" ? "Fatura em aberto, informada em " : "Informado em ") + ddmm(c.base_data)
           : "Sem saldo informado";
         var val = c.saldo == null ? "—" : (c.tipo === "cartao" ? "− " + brl0(c.saldo) : moeda(c.saldo));
@@ -87,7 +94,7 @@
           '<div style="flex:1;min-width:0"><b style="font-size:13.5px">' + esc(c.emoji ? c.emoji + " " : "") + esc(c.nome) + "</b>" +
           '<div style="font-size:11px;color:var(--mut);margin-top:2px">' + esc(nomeTipo(c.tipo)) + (c.banco ? " · " + esc(c.banco) : "") + "<br>" + info + "</div></div>" +
           '<b style="font-family:ui-monospace,monospace;font-size:13.5px;color:' + corv + '">' + val + "</b>" +
-          '<div style="display:flex;flex-direction:column;gap:4px"><button class="gbtn" data-saldo="' + c.id + '" style="padding:7px 10px;flex:0">Saldo</button>' +
+          '<div style="display:flex;flex-direction:column;gap:4px">' + (c.tesouro ? "" : '<button class="gbtn" data-saldo="' + c.id + '" style="padding:7px 10px;flex:0">Saldo</button>') +
           '<button class="gbtn" data-edit="' + c.id + '" style="padding:7px 10px;flex:0">Editar</button></div></div>';
       }).join("");
     }
@@ -122,28 +129,59 @@
 
   function conta(id) { return dados.contas.find(function (c) { return c.id === id; }); }
 
-  function formConta(c) {
+  async function carregarTitulos() {
+    if (titulos) return titulos;
+    try { var t = await rpc("tesouro_resumo", {}); titulos = t.titulos || []; } catch (e) { titulos = []; }
+    return titulos;
+  }
+
+  async function formConta(c) {
     var ed = !!c;
+    var lista = await carregarTitulos();
+    var atual = ed && c.tesouro ? c.tesouro.tipo + "|" + c.tesouro.vencimento : "";
+    var opts = lista.map(function (t) { return { v: t.tipo + "|" + t.vencimento, l: t.tipo.replace(/^Tesouro /, "") + " " + t.vencimento.slice(0, 4) }; });
+    if (atual && !opts.some(function (o) { return o.v === atual; })) opts.unshift({ v: atual, l: c.tesouro.tipo.replace(/^Tesouro /, "") + " " + c.tesouro.vencimento.slice(0, 4) });
     body.innerHTML = '<div style="font-weight:800;margin-bottom:8px">' + (ed ? "Editar conta" : "Nova conta") + "</div>" +
       '<div class="field">Nome</div><input class="inp" id="pfNome" maxlength="40" placeholder="Ex.: BTG, Nubank, Poupança" value="' + esc(ed ? c.nome : "") + '">' +
       '<div class="field">Tipo</div><select class="inp" id="pfTipo">' + TIPOS.map(function (t) { return '<option value="' + t[0] + '"' + (ed && c.tipo === t[0] ? " selected" : "") + ">" + t[1] + "</option>"; }).join("") + "</select>" +
       '<div class="field">Banco (opcional)</div><input class="inp" id="pfBanco" maxlength="40" value="' + esc(ed ? c.banco || "" : "") + '">' +
-      '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin:12px 0 4px;cursor:pointer"><input type="checkbox" id="pfBtg"' + (ed && c.origem_auto === "btg" ? " checked" : "") + ' style="margin-top:2px">' +
+      '<div id="pfTes" style="display:none"><div class="field">Título do Tesouro Direto (opcional)</div><select class="inp" id="pfTit"><option value="">Nenhum: informo o saldo</option>' +
+      opts.map(function (o) { return '<option value="' + esc(o.v) + '"' + (o.v === atual ? " selected" : "") + ">" + esc(o.l) + "</option>"; }).join("") + "</select>" +
+      '<div id="pfQtdBox"><div class="field">Quantidade de títulos</div><input class="inp" id="pfQtd" inputmode="decimal" placeholder="Ex.: 1,25" value="' + (ed && c.tesouro ? String(c.tesouro.quantidade).replace(".", ",") : "") + '">' +
+      '<div style="font-size:11px;color:var(--mut);margin-top:4px">O valor vira quantidade × preço de resgate do dia (fonte: Tesouro Transparente), antes do IR e da custódia.</div></div></div>' +
+      '<label id="pfBtgBox" style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin:12px 0 4px;cursor:pointer"><input type="checkbox" id="pfBtg"' + (ed && c.origem_auto === "btg" ? " checked" : "") + ' style="margin-top:2px">' +
       "<span>É a conta do BTG automático<br><small style=\"color:var(--mut)\">O saldo se atualiza com as entradas e saídas que o BTG automático lança" + (cofre === "pessoal" ? "" : " (o BTG automático lança no cofre Pessoal)") + ".</small></span></label>" +
       '<div class="rowbtn"><button class="gbtn" id="pfCancel">Cancelar</button><button class="gbtn save2" id="pfSave">Salvar</button></div>' +
       (ed ? '<button class="gbtn" id="pfArq" style="width:100%;margin-top:10px;color:var(--neg)">Arquivar conta</button>' : "");
     body.querySelector("#pfCancel").onclick = desenhar;
+    var tipoSel = body.querySelector("#pfTipo"), titSel = body.querySelector("#pfTit");
+    function ajustar() {
+      var inv = tipoSel.value === "investimento";
+      body.querySelector("#pfTes").style.display = inv && opts.length ? "" : "none";
+      body.querySelector("#pfQtdBox").style.display = titSel.value ? "" : "none";
+      var comTit = inv && !!titSel.value;
+      body.querySelector("#pfBtgBox").style.display = comTit ? "none" : "";
+      if (comTit) body.querySelector("#pfBtg").checked = false;
+    }
+    tipoSel.onchange = ajustar; titSel.onchange = ajustar; ajustar();
     body.querySelector("#pfSave").onclick = async function () {
       var nome = body.querySelector("#pfNome").value.trim();
       if (!nome) { toast("Dê um nome para a conta"); return; }
+      var tes = null;
+      if (tipoSel.value === "investimento" && titSel.value) {
+        var q = num(body.querySelector("#pfQtd").value);
+        if (q == null || q <= 0) { toast("Informe a quantidade de títulos"); return; }
+        var partes = titSel.value.split("|");
+        tes = { tipo: partes[0], vencimento: partes[1], quantidade: q };
+      }
       var btn = this; btn.disabled = true; btn.textContent = "Salvando…";
       try {
-        var p = { nome: nome, tipo: body.querySelector("#pfTipo").value, banco: body.querySelector("#pfBanco").value, btg: body.querySelector("#pfBtg").checked };
+        var p = { nome: nome, tipo: tipoSel.value, banco: body.querySelector("#pfBanco").value, btg: body.querySelector("#pfBtg").checked, tesouro: tes };
         if (ed) p.id = c.id;
         var id = await rpc("conta_salvar", { p_cofre: cofre, p_conta: p });
         toast(ed ? "✅ Conta atualizada" : "✅ Conta criada");
         dados = await rpc("patrimonio_resumo", { p_cofre: cofre });
-        if (!ed) formSaldo(conta(id)); else desenhar();
+        if (!ed && !tes) formSaldo(conta(id)); else desenhar();
       } catch (e) { btn.disabled = false; btn.textContent = "Salvar"; toast("⚠️ " + e.message); }
     };
     if (ed) body.querySelector("#pfArq").onclick = async function () {
