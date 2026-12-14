@@ -17,6 +17,51 @@
     return cache;
   }
 
+  async function tesouro() {
+    var r = await RFN.fetch(SB + "/rest/v1/rpc/tesouro_resumo", { method: "POST", body: "{}" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }
+
+  // Como o Tesouro chama a rentabilidade de cada família de título.
+  function taxaTxt(tipo, taxa) {
+    if (taxa == null) return "só resgate";
+    var t = pct(taxa);
+    if (/Selic/.test(tipo)) return "Selic + " + t;
+    if (/IGPM/.test(tipo)) return "IGP-M + " + t;
+    if (/Prefixado/.test(tipo)) return t + " a.a.";
+    return "IPCA + " + t;
+  }
+  var brl = function (v) { return v == null ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); };
+
+  function secaoTesouro(t) {
+    if (!t || !t.data || !t.titulos.length) return "";
+    var grupos = {}, ordem = [];
+    t.titulos.forEach(function (x) { if (!grupos[x.tipo]) { grupos[x.tipo] = []; ordem.push(x.tipo); } grupos[x.tipo].push(x); });
+    var h = '<div style="background:var(--panel2);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin-bottom:10px">' +
+      '<div style="font-size:11px;color:var(--mut)">Tesouro Direto</div>' +
+      '<div style="font-size:11px;color:var(--mut);margin:2px 0 8px;line-height:1.45">Taxa para quem compra hoje e preço de 1 título (compra / resgate). Variação = preço de resgate sobre o dia anterior.</div>';
+    ordem.forEach(function (tipo) {
+      var tx = grupos[tipo].map(function (x) { return x.taxa_compra; }).filter(function (v) { return v != null; });
+      var faixa = tx.length ? (Math.min.apply(null, tx) === Math.max.apply(null, tx) ? taxaTxt(tipo, tx[0]) : taxaTxt(tipo, Math.min.apply(null, tx)) + " a " + pct(Math.max.apply(null, tx))) : "só resgate";
+      h += '<details style="border-top:1px solid var(--bd);padding:6px 0"><summary style="cursor:pointer;font-size:12px;display:flex;justify-content:space-between;gap:8px">' +
+        "<b>" + tipo.replace(/^Tesouro /, "") + '</b><span style="color:var(--mut);font-family:ui-monospace,monospace;font-size:11px">' + faixa + " · " + grupos[tipo].length + "</span></summary>";
+      grupos[tipo].forEach(function (x) {
+        var v = x.var_dia_pct;
+        h += '<div style="display:flex;gap:8px;font-size:11.5px;line-height:1.8;font-family:ui-monospace,monospace">' +
+          '<span style="width:38px;color:var(--mut)">' + x.vencimento.slice(0, 4) + "</span>" +
+          '<span style="flex:1">' + taxaTxt(tipo, x.taxa_compra) + "</span>" +
+          '<span style="text-align:right">' + brl(x.pu_compra != null ? x.pu_compra : x.pu_venda) + "</span>" +
+          '<span style="width:58px;text-align:right;color:' + (v == null ? "var(--mut)" : v < 0 ? "var(--neg)" : "var(--a1)") + '">' +
+          (v == null ? "" : (v >= 0 ? "+" : "") + pct(v)) + "</span></div>";
+      });
+      h += "</details>";
+    });
+    h += '<div style="font-size:10px;color:var(--mut);margin-top:6px">Fonte: ' + t.fonte + " · preços de " + dma(t.data) +
+      (t.data_anterior ? " (variação sobre " + dma(t.data_anterior) + ")" : "") + "</div></div>";
+    return h;
+  }
+
   var ov = document.createElement("div");
   ov.className = "modal"; ov.id = "indSheet";
   ov.innerHTML = '<div class="sheet" style="max-width:440px"><div class="sheet-h"><span>🏛️ Indicadores</span><button id="indClose" aria-label="Fechar">✕</button></div><div id="indBody"></div></div>';
@@ -39,7 +84,8 @@
   async function abrir() {
     ov.classList.add("show");
     body.innerHTML = '<div style="color:var(--mut);font-size:12.5px;text-align:center;padding:20px 0">Carregando…</div>';
-    var d;
+    var d, tes = null;
+    try { tes = await tesouro(); } catch (e) { tes = null; }
     try { d = await resumo(true); }
     catch (e) { body.innerHTML = '<div style="color:var(--neg);font-size:12.5px;text-align:center;padding:20px 0">Não consegui carregar os indicadores.</div>'; return; }
     var h = "";
@@ -66,6 +112,7 @@
     }
     if (d.poupanca) h += card("Poupança", pct(d.poupanca.valor, 4) + ' <small style="font-size:12px;color:var(--mut)">em 1 mês</small>', "",
       "Rendimento de quem tem aniversário em " + dma(d.poupanca.data).slice(0, 5) + " (até " + dma(d.poupanca.data_fim).slice(0, 5) + "). Isento de IR.", selo(d.poupanca));
+    h += secaoTesouro(tes);
     var c = d.coleta || {};
     var velho = !c.ultima_ok || Date.now() - new Date(c.ultima_ok).getTime() > 36 * 3600 * 1000;
     h += '<div style="font-size:10.5px;color:' + (velho || c.falhas_24h ? "var(--warn)" : "var(--mut)") + ';text-align:center;margin-top:4px">' +
