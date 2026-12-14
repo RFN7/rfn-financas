@@ -97,6 +97,8 @@ Séries do SGS/BCB: `selic_meta` (432), `selic` (1178), `cdi` (12), `cdi_anual` 
 
 `mkt.tesouro` (Fase 4.4): preço e taxa de cada título do Tesouro Direto por dia (fonte: Tesouro Transparente, `PrecoTaxaTesouroDireto.csv`). O Postgres não consegue baixar o arquivo; quem baixa é `scripts/tesouro_coleta.py` no GitHub Actions, que envia para a edge function `mktingest` (só token de dispositivo com escopo `mktingest:*`, guardado no Secret `RFN_MKT_TOKEN`). Gravação: `public.tesouro_ingerir` (só `service_role`). Leitura: `public.tesouro_resumo()` (só `authenticated`), seção Tesouro Direto na tela Indicadores.
 
+Conta do Tesouro no Patrimônio (Fase 4.4b): `fin.contas` tem `tesouro_tipo`, `tesouro_venc` e `tesouro_qtd` (opcionais; só conta `investimento`, fora do BTG automático). O saldo dessa conta é estimado = quantidade × preço de resgate (`pu_venda`) do último dia em `mkt.tesouro`, valor bruto antes do IR e da custódia; não pede saldo informado. Aviso se o preço tiver mais de 7 dias.
+
 **Saldo estimado do BTG (ADR 0005):** último saldo informado da conta marcada como BTG + entradas − saídas com `src = "btg"` de data posterior. **Patrimônio líquido** = contas − faturas de cartão − dívidas parceladas restantes.
 
 ## 3. Segurança
