@@ -1,4 +1,6 @@
-# Fase 4: Inteligência financeira (plano para aprovar)
+# Fase 4: Inteligência financeira (plano aprovado)
+
+**Andamento (15/12/2026):** 4.1–4.3 PR #10 · 4.4 PR #11 · 4.4b (conta Tesouro no Patrimônio) PR #12 · 4.5 PR #13 (cotações pela B3 COTAHIST em vez da brapi, que sem token só serve 4 ações) · 4.6 PR #14 · **próxima: 4.7** · depois 4.8. Dúvidas abaixo já respondidas: começar por juros e inflação; acompanhar Tesouro, ações, FIIs e CDB/poupança; tokens do Apps Script trocados em 13/12.
 
 13/12/2026. Base: §13 do RFN_MASTER_ARCHITECTURE.md, adaptado à decisão "só Supabase + GitHub" (ADR 0001).
 

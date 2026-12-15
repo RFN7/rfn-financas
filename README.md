@@ -14,7 +14,7 @@ Caderninho de **ganhos e gastos** do Romero, com dois cofres (**Casa** e **Pesso
 
 Login por **link mágico no e-mail** (só a conta do dono; cadastro novo está desligado).
 
-No painel, **Ferramentas** reúne: Orçamento (limites por categoria, salvos no servidor), Comparativo (mês anterior ou média de 3 meses), Contas a vencer (com avisos por e-mail), Pode gastar hoje, Buscar, Relatório, Aporte automático e **Patrimônio** (contas, saldos e evolução).
+No painel, **Ferramentas** reúne: Orçamento (limites por categoria, salvos no servidor), Comparativo (mês anterior ou média de 3 meses), Contas a vencer (com avisos por e-mail), Pode gastar hoje, Buscar, Relatório, Aporte automático, **Patrimônio** (contas, saldos, evolução e títulos do Tesouro), **Indicadores** (Selic, CDI, IPCA, poupança e Tesouro Direto) e **Watchlist** (cotações da B3 e fundamentos das empresas pela CVM). Dados de mercado são só acompanhamento, nunca recomendação.
 
 ## Como funciona (resumo)
 
@@ -28,6 +28,8 @@ iPhone / Mac (GitHub Pages) ──login──▶ Supabase Auth
 Gmail (e-mails do BTG) ──▶ Google Apps Script ──token──▶ btgingest ──▶ cofre Pessoal
 Google Apps Script (8h) ──token──▶ avisos ──▶ e-mail para o dono (MailApp)
 pg_cron (23h55) ──▶ foto mensal do patrimônio (fin.patrimonio_mensal)
+pg_cron (7h, 19h) ──▶ Banco Central (Selic, CDI, IPCA) ──▶ schema mkt
+GitHub Actions ──token──▶ mktingest ──▶ Tesouro Direto, B3 (COTAHIST), CVM (balanços) ──▶ schema mkt
 ```
 
 Detalhes em **[DOCS.md](DOCS.md)**. Se algo quebrar: **[RUNBOOK.md](RUNBOOK.md)**. Regras para IA mexer no projeto: **[CLAUDE.md](CLAUDE.md)**.
@@ -37,13 +39,15 @@ Detalhes em **[DOCS.md](DOCS.md)**. Se algo quebrar: **[RUNBOOK.md](RUNBOOK.md)*
 ```
 painel.html / pessoal.html / gasto.html / index.html   páginas (GitHub Pages, branch main)
 rfn-auth.js                                             login (Supabase Auth via REST, sem dependências)
-js/                                                     telas novas em arquivo próprio (patrimonio.js, avisos.js)
+js/                                                     telas novas em arquivo próprio (patrimonio, avisos, indicadores, watchlist)
 supabase/functions/                                     edge functions (Deno) + _shared/auth.ts
 supabase/migrations/                                    histórico do banco (SQL aplicado)
 supabase/legacy/                                        referência de tabelas antigas (não rodar)
-scripts/                                                utilitários (deploy das funções)
+scripts/                                                deploy, checagens do CI e coletores de mercado (Python)
+tests/                                                  teste das páginas (Playwright) e dos cálculos (tests/py, Pytest)
+.github/workflows/                                      CI e coletas (tesouro, b3, cvm)
 docs/adr/                                               decisões de arquitetura (ADR 0001–0005)
-docs/fase2/                                             plano, contratos e desenho do schema fin
+docs/fase2/, docs/fase4/                                planos, contratos e desenho dos schemas fin e mkt
 docs/apps-script/                                       código do Apps Script dos avisos (sem segredos)
 PRD.md                                                  requisitos originais do produto (set/2026)
 ```
