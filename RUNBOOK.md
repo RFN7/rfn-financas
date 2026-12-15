@@ -100,3 +100,12 @@ A coleta é o workflow **Coleta CVM (fundamentos)** (segundas 09h). Ela roda os 
 - O que já foi enviado:
   `select a.tipo, a.ticker, d.ref, d.texto, d.disparado_em from fin.alertas_disparos d join fin.alertas a on a.id = d.alerta_id order by d.disparado_em desc limit 20;`
 - Repetido não deve acontecer (`unique(alerta_id, ref)`); preço-alvo e taxa se desligam depois de avisar.
+
+## 15. "Coleta com problema" em Indicadores ou no e-mail
+- Indicadores › bloco **Coletas automáticas** mostra cada fonte: ✅ ok, ⚠️ última tentativa falhou, ⚠️ atrasada (não rodou no prazo) ou ainda não rodou.
+- O mesmo aviso vai no e-mail das 8h todo dia até a coleta voltar; não precisa fazer nada para "limpar".
+- Onde olhar, por fonte:
+  - Juros e inflação (Banco Central): §10 (roda no banco, `pg_cron`).
+  - Tesouro, B3 e CVM: aba **Actions** do GitHub (workflows `tesouro.yml`, `b3.yml`, `cvm.yml`); dá para rodar na mão com **Run workflow**. O GitHub desliga agendamentos de repositório sem commits há 60 dias: se estiver desligado, reativar na mesma aba.
+- Estado atual direto no banco: `select jsonb_pretty(fin.coletas_saude());` e as últimas tentativas: `select fonte, feito_em, ok, linhas, erro from mkt.coletas order by id desc limit 20;`
+- Enquanto a fonte estiver parada, os números dela ficam na última data mostrada (nunca inventados) e alertas de mercado com dado velho não disparam.

@@ -1,4 +1,4 @@
-// RFN Finanças · avisos de vencimento e alertas de mercado por e-mail (Fase 3.5 e 4.7, ADR 0003).
+// RFN Finanças · avisos de vencimento, alertas de mercado e coletas com problema por e-mail (Fases 3.5, 4.7 e 4.8, ADR 0003).
 // Arquivo "avisos.gs" do Apps Script que já lê os e-mails do BTG ("Projeto sem título").
 // Precisa da propriedade do script RFN_AVISOS_TOKEN (token de dispositivo com escopo avisos:*;
 // o valor fica no Chaves do Mac como "RFN token Apps Script Avisos", nunca neste arquivo).
@@ -25,6 +25,7 @@ function rfnAvisosDiario() {
   var brl = function (v) { return 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var linhas = d.itens.map(function (i) {
+    if (i.tipo === 'coleta') return '<li>⚠️ ' + esc(i.texto) + '</li>';
     var cofre = i.cofre === 'casa' ? '🏠 Casa' : '👤 Pessoal';
     if (i.tipo === 'mercado') return '<li>' + cofre + ' · 📈 ' + esc(i.texto) + '</li>';
     if (i.tipo === 'meta') return '<li>' + cofre + ' · 🎯 <b>' + esc(i.nome) + '</b>: ' + i.pct + '% do limite do mês (' + brl(i.valor) + ')</li>';
@@ -37,7 +38,7 @@ function rfnAvisosDiario() {
     subject: 'RFN Finanças: ' + n + (n === 1 ? ' aviso' : ' avisos') + ' para hoje',
     htmlBody: '<p>Olá! Seus avisos de hoje:</p><ul>' + linhas.join('') + '</ul>' +
       '<p><a href="https://rfn7.github.io/rfn-financas/painel.html">Abrir o painel</a> para marcar como pago.</p>' +
-      '<p style="color:#888;font-size:12px">Contas e limites avisam uma vez por mês. Alertas de mercado (📈) descrevem só o fato e a regra que você criou; não são recomendação de compra ou venda. Para mudar ou desligar: Ferramentas › Contas a vencer › Avisos por e-mail.</p>'
+      '<p style="color:#888;font-size:12px">Contas e limites avisam uma vez por mês. Alertas de mercado (📈) descrevem só o fato e a regra que você criou; não são recomendação de compra ou venda. ⚠️ indica uma coleta automática com problema: os números dela ficam parados na última data. Para mudar ou desligar: Ferramentas › Contas a vencer › Avisos por e-mail.</p>'
   });
   rfnAvisosChamar_('pendentes');
 }

@@ -14,6 +14,7 @@
   }
 
   function linhaItem(i) {
+    if (i.tipo === "coleta") return "⚠️ " + esc(i.texto);
     if (i.tipo === "mercado") return "📈 " + esc(i.texto);
     if (i.tipo === "meta") return "🎯 " + esc(i.nome) + ": " + i.pct + "% do limite (" + brl0(i.valor) + ")";
     var q = i.dias === 0 ? "vence hoje" : i.dias === 1 ? "vence amanhã" : "vence em " + i.dias + " dias";
@@ -59,7 +60,7 @@
         var d = await r.json();
         if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
         out.innerHTML = d.itens.length
-          ? '<b>O e-mail de hoje teria (todos os cofres com aviso ligado, já salvos):</b><br>' + d.itens.map(function (i) { return (i.cofre === "casa" ? "🏠 " : "👤 ") + linhaItem(i); }).join("<br>")
+          ? '<b>O e-mail de hoje teria (todos os cofres com aviso ligado, já salvos):</b><br>' + d.itens.map(function (i) { return (i.tipo === "coleta" ? "" : i.cofre === "casa" ? "🏠 " : "👤 ") + linhaItem(i); }).join("<br>")
           : '<span style="color:var(--mut)">Nada para avisar hoje com os avisos salvos. Sem itens, nenhum e-mail é enviado.</span>';
       } catch (e) { out.textContent = "⚠️ Não consegui montar a prévia: " + e.message; }
     };

@@ -1,6 +1,6 @@
 # CLAUDE.md — RFN Finanças: documentação completa e regras de trabalho
 
-Atualizado em 15/12/2026 (Fase 4 até a etapa 4.7). Este arquivo é o ponto de partida para qualquer pessoa ou IA que vá mexer no projeto: **o que existe, como funciona, como mudar sem quebrar** e o que vem depois. Detalhes extras: [DOCS.md](DOCS.md) (técnico), [RUNBOOK.md](RUNBOOK.md) (o que fazer quando quebra), [README.md](README.md) (uso), `docs/adr/` (decisões), `docs/fase4/plano.md` (plano da fase atual).
+Atualizado em 15/12/2026 (Fase 4 concluída, etapas 4.1–4.8). Este arquivo é o ponto de partida para qualquer pessoa ou IA que vá mexer no projeto: **o que existe, como funciona, como mudar sem quebrar** e o que vem depois. Detalhes extras: [DOCS.md](DOCS.md) (técnico), [RUNBOOK.md](RUNBOOK.md) (o que fazer quando quebra), [README.md](README.md) (uso), `docs/adr/` (decisões), `docs/fase4/plano.md` (plano da fase atual).
 
 ---
 
@@ -121,7 +121,7 @@ Leitura só por `authenticated` (RLS `using (true)`); anônimo revogado. Gravaç
 | `watchlist_listar(p_cofre)`, `watchlist_adicionar(p_cofre, p_ticker)`, `watchlist_remover(p_cofre, p_ticker)` | Watchlist |
 | `alertas_listar(p_cofre)`, `alerta_salvar(p_cofre, p_alerta)`, `alerta_remover(p_alerta)` | Watchlist › Alertas |
 
-Auxiliares em `fin` (invoker, `authenticated`): `fin.alertas_avaliar(p_vaults)` (estado de cada regra com o dado mais recente e o texto do aviso) e `fin.num_br(valor, casas)` (número no formato brasileiro).
+Auxiliares em `fin` (invoker, `authenticated`): `fin.alertas_avaliar(p_vaults)` (estado de cada regra com o dado mais recente e o texto do aviso) `fin.num_br(valor, casas)` (número no formato brasileiro) e `fin.coletas_saude()` (Fase 4.8: estado de cada coleta automática; também em `indicadores_resumo().saude`).
 
 **Só servidor** (`security definer`, sem `authenticated`/`anon`): `avisos_pendentes(p_user, p_registrar)` (função `avisos`), `fin.registrar_patrimonio()` e `mkt.coletar_bcb(p_desde)` (`pg_cron`), `tesouro_ingerir(p_linhas)`, `b3_ingerir(p_linhas)`, `cvm_ingerir(p_tickers, p_fundamentos)` (`service_role`, via `mktingest`).
 
@@ -132,6 +132,7 @@ Auxiliares em `fin` (invoker, `authenticated`): `fin.alertas_avaliar(p_vaults)` 
 - **CDI do mês/12 meses**: Π(1 + taxa diária) − 1. **IPCA no ano**: produto dos meses.
 - **Fundamentos** (`scripts/cvm_fundamentos.py`): cada conta lida pelo **código e pela descrição** (DFP consolidado se houver, senão individual; última versão; exercício "ÚLTIMO"). LPA = lucro controladora ÷ ações; VPA = PL controladora ÷ ações; ROE = lucro ctrl ÷ PL ctrl (vazio se PL ≤ 0); margem = lucro ÷ receita; EBITDA = EBIT + D&A (DVA 7.04.01); dívida líquida = empréstimos CP+LP − caixa − aplicações; DL/EBITDA vazio se EBITDA ≤ 0. Bancos/seguradoras ficam sem receita, margem e dívida.
 - **Alertas de mercado (4.7):** dado velho não dispara (B3 até 5 dias, Tesouro até 7, Selic até 10). Variação do dia compara o último pregão com o anterior e avisa no máx. 1x por pregão; preço-alvo e taxa do Tesouro (`coalesce(taxa_compra, taxa_venda)`) avisam 1x e desligam a regra (o dono reativa); Selic usa `selic_meta` só até hoje (a série traz datas futuras) e só mudanças depois de criar a regra. O texto descreve o fato e a regra, nunca sugere compra ou venda. Entram no e-mail das 8h via `avisos_pendentes` (item `tipo: "mercado"`, campo `texto`).
+- **Monitor de coletas (4.8):** `fin.coletas_saude()` lê `mkt.coletas` e marca cada fonte como `ok`, `falhou` (última tentativa com erro), `atrasada` (sem sucesso há mais que o limite: BCB 30 h, Tesouro e B3 80 h, CVM 198 h) ou `nunca`. Aparece em Indicadores (bloco "Coletas automáticas") e no e-mail das 8h como item `tipo: "coleta"` (sem cofre, não registra: repete todo dia até voltar), para quem tem avisos e "Alertas de mercado" ligados. Ao criar coletor novo, incluir a fonte na lista de `fin.coletas_saude` com o limite certo.
 - **Pegadinha da CVM:** a quantidade de ações às vezes vem **em milhares** sem indicação (Vale, Itaú). O script confere com o preço da B3 (P/VP entre 0,1 e 50, fator 1 ou 1000); sem conferência, P/L e P/VP **não** são mostrados. P/L e P/VP são calculados na leitura com o fechamento do dia.
 
 ## 5. Edge Functions
@@ -224,7 +225,8 @@ Semântica de lançamento: `parc:1` avulso; `parc:N` parcelado (`amount` = total
 | 4.5 | Cotações B3 (COTAHIST) e Watchlist | PR #13 |
 | 4.6 | Fundamentos CVM (DFP) com Pytest; P/L, P/VP, ROE, margem, DL/EBITDA na Watchlist | PR #14 (15/12/2026) |
 | 4.7 | Alertas de mercado determinísticos no e-mail das 8h (Watchlist › Alertas) | PR #16 (15/12/2026) |
-| 4.8 | Fechamento: monitor de coletas, RUNBOOK, relatório | **próxima** |
+| 4.8 | Fechamento: monitor de coletas (Indicadores + e-mail), RUNBOOK §15, `docs/fase4/relatorio.md` | PR #17 (15/12/2026) |
+| **Fase 4** | **concluída** | 15/12/2026 |
 | 4.5b (opcional) | Ações/FIIs no Patrimônio (conta ligada a código + quantidade) | não iniciada |
 | 5 | RAG, agentes (somente leitura), relatório completo | futura |
 
@@ -237,7 +239,7 @@ Semântica de lançamento: `parc:1` avulso; `parc:N` parcelado (`amount` = total
 - Quantidade de ações da CVM pode vir em milhares (ver §4.5).
 
 ## 10. Pendências do lado do dono
-- Colar a versão nova de `docs/apps-script/avisos.gs` no Apps Script (mostra os alertas de mercado), autorizar e rodar `instalarGatilhoAvisos`; ligar os avisos (e "Alertas de mercado") em Contas a vencer › Avisos.
+- Colar a versão nova de `docs/apps-script/avisos.gs` no Apps Script (mostra alertas de mercado e coletas com problema), autorizar e rodar `instalarGatilhoAvisos`. Os avisos (com "Alertas de mercado") já foram ligados nos dois cofres em 15/12/2026.
 - Criar os alertas desejados em Watchlist › Alertas.
 - Cadastrar as contas do Patrimônio (incluindo títulos do Tesouro).
 - Abrir logado e conferir Indicadores, Patrimônio (Tesouro) e Watchlist.
