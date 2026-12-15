@@ -70,7 +70,7 @@ jobs:
             c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SB/functions/v1/$f" -H 'content-type: application/json' -H 'x-rfn-key: rfn-tap-a7Fk29Lm' -d '{"action":"summary"}')
             echo "função $f com chave antiga: HTTP $c"; [ "$c" = "401" ] || { echo "::error::$f aceitou chave antiga ($c)"; exit 1; }
           done
-          for t in contas saldos metas_categoria avisos_config v_lancamentos watchlist; do
+          for t in contas saldos metas_categoria avisos_config v_lancamentos watchlist alertas alertas_disparos; do
             c=$(curl -s -o /dev/null -w '%{http_code}' "$SB/rest/v1/$t?select=*" -H "apikey: $A" -H "Authorization: Bearer $A" -H "Accept-Profile: fin")
             echo "schema fin, $t anônimo: HTTP $c"; [ "$c" != "200" ] || { echo "::error::fin.$t aberto para anônimo"; exit 1; }
           done
@@ -100,4 +100,7 @@ jobs:
           watchlist_listar {"p_cofre":"casa"}
           watchlist_adicionar {"p_cofre":"casa","p_ticker":"PETR4"}
           watchlist_remover {"p_cofre":"casa","p_ticker":"PETR4"}
+          alertas_listar {"p_cofre":"casa"}
+          alerta_salvar {"p_cofre":"casa","p_alerta":{"tipo":"selic_mudou"}}
+          alerta_remover {"p_alerta":"$U"}
           RPC
