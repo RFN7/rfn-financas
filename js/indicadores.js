@@ -81,6 +81,33 @@
       (expl ? '<div style="font-size:11px;color:var(--mut);margin-top:4px;line-height:1.45">' + expl + "</div>" : "") + seloHtml + "</div>";
   }
 
+  function quando(iso) {
+    return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  }
+
+  // Fase 4.8: saúde das coletas automáticas (fin.coletas_saude, via indicadores_resumo.saude).
+  function secaoSaude(lista) {
+    if (!Array.isArray(lista) || !lista.length) return "";
+    var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+    var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (ch) { return ESC[ch]; }); };
+    var ruins = 0;
+    var linhas = lista.map(function (f) {
+      var ok = f.status === "ok";
+      if (!ok) ruins++;
+      var txt = f.status === "ok" ? "ok · última em " + quando(f.ultima_ok)
+        : f.status === "falhou" ? "⚠️ última tentativa falhou (" + quando(f.ultima) + ")" + (f.ultima_ok ? " · última boa: " + quando(f.ultima_ok) : "")
+        : f.status === "atrasada" ? "⚠️ atrasada · última em " + quando(f.ultima_ok)
+        : "⚠️ ainda não rodou com sucesso";
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid var(--line, rgba(127,127,127,.15))">' +
+        "<span>" + (ok ? "✅ " : "") + esc(f.nome) + '<br><small style="color:var(--mut)">' + esc(f.quando) + "</small></span>" +
+        '<span style="text-align:right;color:' + (ok ? "var(--mut)" : "var(--warn)") + '">' + esc(txt) + "</span></div>";
+    }).join("");
+    return '<details class="rfn-saude"' + (ruins ? " open" : "") + ' style="font-size:11.5px;margin:10px 0 6px;padding:8px 10px;border-radius:10px;background:var(--card2, rgba(127,127,127,.06))">' +
+      '<summary style="cursor:pointer;font-weight:600">' + (ruins ? "⚠️ " + ruins + (ruins === 1 ? " coleta com problema" : " coletas com problema") : "✅ Coletas automáticas em dia") + "</summary>" +
+      '<div style="margin-top:6px;line-height:1.35">' + linhas + "</div>" +
+      '<div style="font-size:10.5px;color:var(--mut);margin-top:6px">Se uma coleta falha, os números dela ficam parados na última data mostrada (nunca inventados). O aviso também vai no e-mail das 8h.</div></details>';
+  }
+
   async function abrir() {
     ov.classList.add("show");
     body.innerHTML = '<div style="color:var(--mut);font-size:12.5px;text-align:center;padding:20px 0">Carregando…</div>';
@@ -115,8 +142,9 @@
     h += secaoTesouro(tes);
     var c = d.coleta || {};
     var velho = !c.ultima_ok || Date.now() - new Date(c.ultima_ok).getTime() > 36 * 3600 * 1000;
+    h += secaoSaude(d.saude);
     h += '<div style="font-size:10.5px;color:' + (velho || c.falhas_24h ? "var(--warn)" : "var(--mut)") + ';text-align:center;margin-top:4px">' +
-      (c.ultima_ok ? "Atualizado em " + new Date(c.ultima_ok).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Sem coleta ainda") +
+      (c.ultima_ok ? "Juros e inflação atualizados em " + quando(c.ultima_ok) : "Sem coleta ainda") +
       (c.falhas_24h ? " · ⚠️ " + c.falhas_24h + " falha(s) de coleta nas últimas 24h" : "") + (velho && c.ultima_ok ? " · ⚠️ dados podem estar desatualizados" : "") +
       "<br>Só informação, não é recomendação de investimento.</div>";
     body.innerHTML = h;

@@ -1,6 +1,6 @@
 # RFN Finanças — Documentação técnica
 
-Atualizado em 15/12/2026 (Fase 4 até 4.7). Visão geral e regras de trabalho: [CLAUDE.md](CLAUDE.md). Descreve o app **como ele roda hoje**.
+Atualizado em 15/12/2026 (Fase 4 concluída). Visão geral e regras de trabalho: [CLAUDE.md](CLAUDE.md). Descreve o app **como ele roda hoje**.
 
 ## 1. Componentes
 
@@ -111,6 +111,8 @@ Conta do Tesouro no Patrimônio (Fase 4.4b): `fin.contas` tem `tesouro_tipo`, `t
 Fundamentos (Fase 4.6): `scripts/cvm_fundamentos.py` (GitHub Actions `cvm.yml`, segundas 09h) lê as DFPs dos dados abertos da CVM e o FCA (código de negociação → CNPJ), grava em `mkt.fundamentos` (contas + LPA, VPA, ROE, margem, dívida líquida/EBITDA) e `mkt.cvm_tickers` via `mktingest` (fonte `cvm`) → `public.cvm_ingerir` (só `service_role`). Cada conta é lida pelo código **e** pela descrição; bancos e seguradoras (outro modelo de balanço) ficam sem receita, margem e dívida. A CVM não informa se a quantidade de ações está em unidades ou milhares: o script confere com o preço da B3 (P/VP entre 0,1 e 50); sem conferência, P/L e P/VP não são mostrados. P/L e P/VP saem em `watchlist_listar` com o fechamento do dia. Testes: `tests/py/test_cvm_fundamentos.py` (balanços reais da WEG, Banco do Brasil e Vale), rodam no CI e antes de cada coleta.
 
 Alertas de mercado (Fase 4.7): regras fixas por cofre em `fin.alertas` (queda/alta no dia em %, preço de fechamento abaixo/acima, taxa de um título do Tesouro abaixo/acima, Selic mudou), avaliadas por `fin.alertas_avaliar` com o dado mais recente já coletado. `avisos_pendentes` inclui os atendidos (item `tipo: "mercado"` com `texto`) quando o cofre tem avisos e a opção `mercado` ligados, e registra em `fin.alertas_disparos` depois do envio. Variação do dia: no máx. 1 aviso por pregão; preço-alvo e taxa: 1 aviso e a regra se desliga até ser reativada. Dado velho não dispara. O texto descreve o fato e a regra; nunca sugere compra ou venda.
+
+Monitor de coletas (Fase 4.8): `fin.coletas_saude()` (invoker, `authenticated`) devolve, para BCB, Tesouro, B3 e CVM, a última tentativa, a última com sucesso e o status (`ok`, `falhou`, `atrasada` pelo limite de horas de cada fonte, `nunca`). `indicadores_resumo()` inclui o resultado em `saude` (tela Indicadores) e `avisos_pendentes` acrescenta um item `tipo: "coleta"` por fonte com problema, enquanto ele durar, para quem tem avisos e mercado ligados.
 
 **Saldo estimado do BTG (ADR 0005):** último saldo informado da conta marcada como BTG + entradas − saídas com `src = "btg"` de data posterior. **Patrimônio líquido** = contas − faturas de cartão − dívidas parceladas restantes.
 
