@@ -84,3 +84,11 @@ A coleta é o workflow **Coleta B3** (dias úteis 20h30 e 08h). O arquivo do dia
 - Rodar na hora: Actions › Coleta B3 › Run workflow (`dias`: 7; 45 recarrega ~1 mês).
 - "arquivo sem o cabeçalho COTAHIST": a B3 mudou o arquivo ou o endereço; conferir `scripts/b3_coleta.py`.
 - Conferir no SQL: `select data, count(*) from mkt.b3_cotacoes group by 1 order by 1 desc limit 5;`
+
+## 13. Fundamentos (P/L, ROE...) estranhos ou faltando
+A coleta é o workflow **Coleta CVM (fundamentos)** (segundas 09h). Ela roda os testes antes de enviar; se um teste falhar, nada é enviado.
+- Rodar na hora: Actions › Coleta CVM (fundamentos) › Run workflow.
+- P/L e P/VP aparecem como "não conferido": a quantidade de ações da CVM não fechou com o preço (P/VP fora de 0,1 a 50). Conferir no SQL:
+  `select nome, acoes_informadas, acoes, acoes_conferidas, pl_controladora from mkt.fundamentos where nome ilike '%empresa%' order by dt_refer desc;`
+- Margem e dívida vazias em banco/seguradora são esperadas (outro modelo de balanço).
+- Nova empresa sem fundamentos: ela precisa de DFP entregue e de código no FCA (`select * from mkt.cvm_tickers where ticker = 'XXXX3';`).

@@ -9,6 +9,23 @@
   var pct = function (v) { return v == null ? "—" : (v > 0 ? "+" : "") + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%"; };
   var cor = function (v) { return v == null ? "var(--mut)" : v < 0 ? "var(--neg)" : "var(--a1)"; };
   var TIPO = { "02": "Ação", "12": "FII", "14": "ETF" };
+  var n2 = function (v) { return Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+
+  // Fase 4.6: indicadores do último balanço anual (CVM). P/L e P/VP usam o fechamento do dia.
+  function fundamentos(f) {
+    if (!f) return "";
+    var partes = [];
+    if (f.lucro_negativo) partes.push("P/L: prejuízo");
+    else if (f.pl != null) partes.push("P/L " + n2(f.pl));
+    if (f.pvp != null) partes.push("P/VP " + n2(f.pvp));
+    if (f.roe_pct != null) partes.push("ROE " + n2(f.roe_pct) + "%");
+    if (f.margem_liquida_pct != null) partes.push("Margem " + n2(f.margem_liquida_pct) + "%");
+    if (f.dl_ebitda != null) partes.push("Dív.líq/EBITDA " + n2(f.dl_ebitda));
+    if (!partes.length) return "";
+    return '<div style="font-size:11px;margin-top:4px;line-height:1.5">' + partes.join(" · ") + "</div>" +
+      '<div style="font-size:10px;color:var(--mut)">Balanço ' + f.exercicio.slice(0, 4) + " (CVM, " + esc(f.demonstracao) + ")" +
+      (f.acoes_conferidas ? "" : " · P/L e P/VP não calculados: nº de ações não conferido") + "</div>";
+  }
 
   var ov = document.createElement("div");
   ov.className = "modal"; ov.id = "watchSheet";
@@ -53,7 +70,7 @@
       return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)">' +
         '<div style="flex:1;min-width:0"><b style="font-size:13.5px">' + esc(x.ticker) + '</b> <small style="color:var(--mut)">' + esc(TIPO[x.bdi] || "") + "</small>" +
         '<div style="font-size:11px;color:var(--mut);margin-top:2px">' + esc(x.nome || "") + (x.data ? " · fechamento de " + dma(x.data).slice(0, 5) : " · sem cotação recente") +
-        (x.minima != null ? "<br>Dia: " + brl(x.minima) + " a " + brl(x.maxima) : "") + "</div></div>" +
+        (x.minima != null ? "<br>Dia: " + brl(x.minima) + " a " + brl(x.maxima) : "") + "</div>" + fundamentos(x.fundamentos) + "</div>" +
         '<div style="text-align:right;font-family:ui-monospace,monospace"><b style="font-size:13.5px">' + brl(x.fechamento) + "</b>" +
         '<div style="font-size:11px;color:' + cor(x.var_dia_pct) + '">' + pct(x.var_dia_pct) + ' <span style="color:var(--mut)">dia</span></div>' +
         '<div style="font-size:11px;color:' + cor(x.var_30d_pct) + '">' + (x.var_30d_pct == null ? "" : pct(x.var_30d_pct) + ' <span style="color:var(--mut)">30d</span>') + "</div></div>" +
@@ -61,7 +78,13 @@
     }).join("");
     h += '<div style="font-size:10.5px;color:var(--mut);text-align:center;margin-top:10px;line-height:1.5">Fonte: ' + esc(d.fonte) +
       (d.ultimo_pregao ? " · último pregão coletado: " + dma(d.ultimo_pregao) : "") +
-      ". Preço de fechamento, não em tempo real; variação não inclui dividendos.<br>Só acompanhamento, não é recomendação de investimento.</div>";
+      ". Preço de fechamento, não em tempo real; variação não inclui dividendos." +
+      (d.itens.some(function (x) { return x.fundamentos; }) ? '<details style="margin-top:6px;text-align:left"><summary style="cursor:pointer;text-align:center">O que são os indicadores?</summary>' +
+        "<b>P/L</b>: preço ÷ lucro por ação do último balanço anual (quantos anos de lucro o preço paga). " +
+        "<b>P/VP</b>: preço ÷ patrimônio por ação. <b>ROE</b>: lucro ÷ patrimônio. <b>Margem</b>: lucro ÷ receita. " +
+        "<b>Dív.líq/EBITDA</b>: dívida menos caixa, dividida pela geração de caixa operacional (negativo = mais caixa que dívida). " +
+        "Bancos e seguradoras usam outro modelo de balanço: margem e dívida não se aplicam. Fonte: " + esc(d.fonte_fundamentos || "CVM") + ".</details>" : "") +
+      "<br>Só acompanhamento, não é recomendação de investimento.</div>";
     body.innerHTML = h;
     var inp = body.querySelector("#wTicker");
     if (inp) {
