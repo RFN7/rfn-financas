@@ -1,6 +1,6 @@
 # RFN Finanças — Documentação técnica
 
-Atualizado em 13/12/2026 (Fase 3). Descreve o app **como ele roda hoje**.
+Atualizado em 15/12/2026 (Fase 4 até 4.6). Visão geral e regras de trabalho: [CLAUDE.md](CLAUDE.md). Descreve o app **como ele roda hoje**.
 
 ## 1. Componentes
 
@@ -9,7 +9,7 @@ Atualizado em 13/12/2026 (Fase 3). Descreve o app **como ele roda hoje**.
 | Páginas estáticas | GitHub Pages, repositório `RFN7/rfn-financas`, branch `main` | `painel.html`, `pessoal.html`, `gasto.html`, `index.html` |
 | Login | `rfn-auth.js` + Supabase Auth | Link mágico por e-mail; sessão em `localStorage` (`rfn.auth.v1`), renovada sozinha |
 | Banco | Supabase `financas-rf` (`lckyrmhlrvuprkbqapez`), Postgres | `public.ledger`: uma linha por cofre, com todo o estado em JSON |
-| Funções | Supabase Edge Functions (Deno) | `quickadd`, `analyze`, `btgingest`, `avisos` (ativas), `pluggy` (desativada, 410) |
+| Funções | Supabase Edge Functions (Deno) | `quickadd`, `analyze`, `btgingest`, `avisos`, `mktingest` (ativas), `pluggy` (desativada, 410) |
 | Dados novos (Fase 3) | schema `fin` no mesmo Postgres | Contas, saldos, patrimônio mensal, limites por categoria, avisos. Lido pelo painel só por funções do banco (`/rest/v1/rpc/...`) |
 | Agendamento | `pg_cron` no Supabase | `rfn-patrimonio-diario`, 02:55 UTC (23h55 em Brasília): foto do patrimônio do mês; `rfn-mercado-bcb`, 10h e 22h UTC (7h e 19h): coleta do Banco Central (limite de 6 min, 20 s por série) |
 | Coleta do Tesouro Direto | GitHub Actions (`.github/workflows/tesouro.yml`) | Dias úteis 08h15 e 19h15: baixa o arquivo público do Tesouro (~15 MB), envia os últimos 10 dias para a função `mktingest` |
@@ -84,6 +84,8 @@ Os lançamentos **continuam no JSON** do `ledger`; o `fin` guarda só o que é n
 | `metas_listar(p_cofre)`, `metas_salvar(p_cofre, p_metas)` | Orçamento |
 | `patrimonio_resumo(p_cofre)`, `conta_salvar(p_cofre, p_conta)`, `conta_arquivar(p_conta)`, `saldo_informar(p_conta, p_valor, p_data)` | Patrimônio |
 | `avisos_config_ler(p_cofre)`, `avisos_config_salvar(p_cofre, p_cfg)` (só o dono grava) | Contas a vencer › Avisos |
+| `indicadores_resumo()`, `tesouro_resumo()` | Indicadores |
+| `watchlist_listar(p_cofre)`, `watchlist_adicionar(p_cofre, p_ticker)`, `watchlist_remover(p_cofre, p_ticker)` | Watchlist |
 
 Só o servidor executa (security definer, sem acesso pelo app): `avisos_pendentes(p_user, p_registrar)` (função `avisos`) e `fin.registrar_patrimonio()` (`pg_cron`).
 
@@ -119,7 +121,7 @@ Fundamentos (Fase 4.6): `scripts/cvm_fundamentos.py` (GitHub Actions `cvm.yml`, 
 - **Auth:** cadastro de novos usuários desligado; redirecionamento permitido só para `https://rfn7.github.io/rfn-financas/**`.
 - **CORS das funções:** `https://rfn7.github.io`, `http://localhost:8080`, `http://127.0.0.1:8080`.
 
-Tokens ativos (13/12/2026, trocados nesse dia): `Apps Script BTG (Gmail) v2` com escopo `btgingest:pessoal` e `Apps Script Avisos (Gmail) v2` com escopo `avisos:*`; `GitHub Actions Mercado (Tesouro)` com escopo `mktingest:*` (14/12/2026, Secret `RFN_MKT_TOKEN`). O token do Atalho do iPhone foi revogado (substituído pela página `gasto.html`).
+Tokens ativos (13/12/2026, trocados nesse dia): `Apps Script BTG (Gmail) v2` com escopo `btgingest:pessoal` e `Apps Script Avisos (Gmail) v2` com escopo `avisos:*`; `GitHub Actions Mercado (Tesouro)` com escopo `mktingest:*` (14/12/2026, Secret `RFN_MKT_TOKEN`, usado pelas coletas do Tesouro, B3 e CVM). O token do Atalho do iPhone foi revogado (substituído pela página `gasto.html`).
 
 ## 4. Funções
 
@@ -129,6 +131,7 @@ Tokens ativos (13/12/2026, trocados nesse dia): `Apps Script BTG (Gmail) v2` com
 | `analyze` | leitura de fatura (imagens/PDF → `{itens:[…]}`) ou texto livre (`mode:"text"`) | painel (importar fatura, IA) |
 | `btgingest` | `ingest` (lista de Pix com `ext` para não duplicar), `check` | Apps Script BTG |
 | `avisos` | `previa` (lista sem registrar), `pendentes` (lista e registra; só token `avisos:*`) | painel (prévia), Apps Script (8h) |
+| `mktingest` | fonte `tesouro`/`b3` (`linhas`) ou `cvm` (`tickers`, `fundamentos`); só token `mktingest:*` | GitHub Actions (tesouro, b3, cvm) |
 | `pluggy` | nenhuma (responde 410) | ninguém |
 
 As que gravam no cofre usam a service role, mantendo `updatedAt = max(atual, agora) + 1`. A `avisos` só lê o cofre e grava em `fin.avisos_enviados`.

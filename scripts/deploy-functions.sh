@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PROJECT=lckyrmhlrvuprkbqapez
-FNS=("$@"); [ ${#FNS[@]} -eq 0 ] && FNS=(analyze quickadd btgingest pluggy)
+FNS=("$@"); [ ${#FNS[@]} -eq 0 ] && FNS=(analyze quickadd btgingest avisos mktingest pluggy)
 for f in "${FNS[@]}"; do
   echo "→ publicando $f"
   supabase functions deploy "$f" --project-ref "$PROJECT" --no-verify-jwt
