@@ -92,3 +92,11 @@ A coleta é o workflow **Coleta CVM (fundamentos)** (segundas 09h). Ela roda os 
   `select nome, acoes_informadas, acoes, acoes_conferidas, pl_controladora from mkt.fundamentos where nome ilike '%empresa%' order by dt_refer desc;`
 - Margem e dívida vazias em banco/seguradora são esperadas (outro modelo de balanço).
 - Nova empresa sem fundamentos: ela precisa de DFP entregue e de código no FCA (`select * from mkt.cvm_tickers where ticker = 'XXXX3';`).
+
+## 14. Alerta de mercado não chegou (ou chegou repetido)
+- O alerta só vai no e-mail das 8h se o cofre tiver **Avisar neste cofre** e **Alertas de mercado** ligados (Contas a vencer › Avisos) e o Apps Script estiver com a versão atual de `docs/apps-script/avisos.gs`.
+- Ver o estado de cada regra: Watchlist › Alertas ("atendida agora", "aguardando", "desligado").
+- Dado velho não dispara: se a coleta da B3/Tesouro parou, ver §11 e §12.
+- O que já foi enviado:
+  `select a.tipo, a.ticker, d.ref, d.texto, d.disparado_em from fin.alertas_disparos d join fin.alertas a on a.id = d.alerta_id order by d.disparado_em desc limit 20;`
+- Repetido não deve acontecer (`unique(alerta_id, ref)`); preço-alvo e taxa se desligam depois de avisar.

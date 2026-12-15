@@ -1,6 +1,6 @@
 # RFN Finanças — Documentação técnica
 
-Atualizado em 15/12/2026 (Fase 4 até 4.6). Visão geral e regras de trabalho: [CLAUDE.md](CLAUDE.md). Descreve o app **como ele roda hoje**.
+Atualizado em 15/12/2026 (Fase 4 até 4.7). Visão geral e regras de trabalho: [CLAUDE.md](CLAUDE.md). Descreve o app **como ele roda hoje**.
 
 ## 1. Componentes
 
@@ -75,6 +75,8 @@ Os lançamentos **continuam no JSON** do `ledger`; o `fin` guarda só o que é n
 | `fin.metas_categoria` | Limite por categoria (Orçamento) e `% de aviso` |
 | `fin.avisos_config` | Avisos ligados, dias de antecedência e tipos, por cofre |
 | `fin.avisos_enviados` | O que já foi avisado (cada item uma vez por mês) |
+| `fin.alertas` | Regras de alerta de mercado por cofre (Fase 4.7; máx. 30) |
+| `fin.alertas_disparos` | Alertas já enviados (uma vez por dado: pregão, dia do Tesouro, mudança da Selic) |
 | `fin.v_lancamentos` | Visão dos lançamentos do JSON em linhas (security invoker: respeita o RLS do `ledger`) |
 
 **Funções do banco chamadas pelo painel** (security invoker, só `authenticated`):
@@ -86,6 +88,7 @@ Os lançamentos **continuam no JSON** do `ledger`; o `fin` guarda só o que é n
 | `avisos_config_ler(p_cofre)`, `avisos_config_salvar(p_cofre, p_cfg)` (só o dono grava) | Contas a vencer › Avisos |
 | `indicadores_resumo()`, `tesouro_resumo()` | Indicadores |
 | `watchlist_listar(p_cofre)`, `watchlist_adicionar(p_cofre, p_ticker)`, `watchlist_remover(p_cofre, p_ticker)` | Watchlist |
+| `alertas_listar(p_cofre)`, `alerta_salvar(p_cofre, p_alerta)`, `alerta_remover(p_alerta)` | Watchlist › Alertas |
 
 Só o servidor executa (security definer, sem acesso pelo app): `avisos_pendentes(p_user, p_registrar)` (função `avisos`) e `fin.registrar_patrimonio()` (`pg_cron`).
 
@@ -106,6 +109,8 @@ Conta do Tesouro no Patrimônio (Fase 4.4b): `fin.contas` tem `tesouro_tipo`, `t
 `mkt.b3_cotacoes` (Fase 4.5): fechamento oficial de cada pregão da B3 (arquivo COTAHIST, sem token), só mercado à vista em lote padrão: ações (BDI 02), FIIs (12) e ETFs (14). Coleta: `scripts/b3_coleta.py` no GitHub Actions → `mktingest` (fonte `b3`) → `public.b3_ingerir` (só `service_role`). Watchlist por cofre em `fin.watchlist` (até 50 códigos; RLS por `fin.pode`), lida por `watchlist_listar` e alterada por `watchlist_adicionar`/`watchlist_remover`. Tela: Ferramentas › **Watchlist** (`js/watchlist.js`). Só acompanhamento: nada de ordem de compra ou venda. Preço de fechamento, não em tempo real; variação não inclui dividendos.
 
 Fundamentos (Fase 4.6): `scripts/cvm_fundamentos.py` (GitHub Actions `cvm.yml`, segundas 09h) lê as DFPs dos dados abertos da CVM e o FCA (código de negociação → CNPJ), grava em `mkt.fundamentos` (contas + LPA, VPA, ROE, margem, dívida líquida/EBITDA) e `mkt.cvm_tickers` via `mktingest` (fonte `cvm`) → `public.cvm_ingerir` (só `service_role`). Cada conta é lida pelo código **e** pela descrição; bancos e seguradoras (outro modelo de balanço) ficam sem receita, margem e dívida. A CVM não informa se a quantidade de ações está em unidades ou milhares: o script confere com o preço da B3 (P/VP entre 0,1 e 50); sem conferência, P/L e P/VP não são mostrados. P/L e P/VP saem em `watchlist_listar` com o fechamento do dia. Testes: `tests/py/test_cvm_fundamentos.py` (balanços reais da WEG, Banco do Brasil e Vale), rodam no CI e antes de cada coleta.
+
+Alertas de mercado (Fase 4.7): regras fixas por cofre em `fin.alertas` (queda/alta no dia em %, preço de fechamento abaixo/acima, taxa de um título do Tesouro abaixo/acima, Selic mudou), avaliadas por `fin.alertas_avaliar` com o dado mais recente já coletado. `avisos_pendentes` inclui os atendidos (item `tipo: "mercado"` com `texto`) quando o cofre tem avisos e a opção `mercado` ligados, e registra em `fin.alertas_disparos` depois do envio. Variação do dia: no máx. 1 aviso por pregão; preço-alvo e taxa: 1 aviso e a regra se desliga até ser reativada. Dado velho não dispara. O texto descreve o fato e a regra; nunca sugere compra ou venda.
 
 **Saldo estimado do BTG (ADR 0005):** último saldo informado da conta marcada como BTG + entradas − saídas com `src = "btg"` de data posterior. **Patrimônio líquido** = contas − faturas de cartão − dívidas parceladas restantes.
 
@@ -130,7 +135,7 @@ Tokens ativos (13/12/2026, trocados nesse dia): `Apps Script BTG (Gmail) v2` com
 | `quickadd` | `add` (padrão), `parse`, `receipt`, `summary`, `recent`, `undo`, `edit`, `boxes`, `box_add`, `box_new`, `bills`, `bill_new/edit/del/toggle`, `debt_new/pay/del`, `csv` | painel, gasto.html |
 | `analyze` | leitura de fatura (imagens/PDF → `{itens:[…]}`) ou texto livre (`mode:"text"`) | painel (importar fatura, IA) |
 | `btgingest` | `ingest` (lista de Pix com `ext` para não duplicar), `check` | Apps Script BTG |
-| `avisos` | `previa` (lista sem registrar), `pendentes` (lista e registra; só token `avisos:*`) | painel (prévia), Apps Script (8h) |
+| `avisos` | `previa` (lista sem registrar), `pendentes` (lista e registra; só token `avisos:*`); inclui alertas de mercado | painel (prévia), Apps Script (8h) |
 | `mktingest` | fonte `tesouro`/`b3` (`linhas`) ou `cvm` (`tickers`, `fundamentos`); só token `mktingest:*` | GitHub Actions (tesouro, b3, cvm) |
 | `pluggy` | nenhuma (responde 410) | ninguém |
 

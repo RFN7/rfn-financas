@@ -1,4 +1,4 @@
-// RFN Finanças · avisos de vencimento por e-mail (Fase 3.5, ADR 0003).
+// RFN Finanças · avisos de vencimento e alertas de mercado por e-mail (Fase 3.5 e 4.7, ADR 0003).
 // Arquivo "avisos.gs" do Apps Script que já lê os e-mails do BTG ("Projeto sem título").
 // Precisa da propriedade do script RFN_AVISOS_TOKEN (token de dispositivo com escopo avisos:*;
 // o valor fica no Chaves do Mac como "RFN token Apps Script Avisos", nunca neste arquivo).
@@ -26,6 +26,7 @@ function rfnAvisosDiario() {
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var linhas = d.itens.map(function (i) {
     var cofre = i.cofre === 'casa' ? '🏠 Casa' : '👤 Pessoal';
+    if (i.tipo === 'mercado') return '<li>' + cofre + ' · 📈 ' + esc(i.texto) + '</li>';
     if (i.tipo === 'meta') return '<li>' + cofre + ' · 🎯 <b>' + esc(i.nome) + '</b>: ' + i.pct + '% do limite do mês (' + brl(i.valor) + ')</li>';
     var q = i.dias === 0 ? 'vence <b>hoje</b>' : i.dias === 1 ? 'vence <b>amanhã</b>' : 'vence em ' + i.dias + ' dias (' + i.vence.slice(8, 10) + '/' + i.vence.slice(5, 7) + ')';
     return '<li>' + cofre + ' · 🧾 <b>' + esc(i.nome) + '</b> · ' + brl(i.valor) + ' · ' + q + '</li>';
@@ -34,9 +35,9 @@ function rfnAvisosDiario() {
   MailApp.sendEmail({
     to: Session.getEffectiveUser().getEmail(),
     subject: 'RFN Finanças: ' + n + (n === 1 ? ' aviso' : ' avisos') + ' para hoje',
-    htmlBody: '<p>Olá! Isto vence em breve:</p><ul>' + linhas.join('') + '</ul>' +
+    htmlBody: '<p>Olá! Seus avisos de hoje:</p><ul>' + linhas.join('') + '</ul>' +
       '<p><a href="https://rfn7.github.io/rfn-financas/painel.html">Abrir o painel</a> para marcar como pago.</p>' +
-      '<p style="color:#888;font-size:12px">Cada aviso sai uma vez por mês. Para mudar ou desligar: Ferramentas › Contas a vencer › Avisos por e-mail.</p>'
+      '<p style="color:#888;font-size:12px">Contas e limites avisam uma vez por mês. Alertas de mercado (📈) descrevem só o fato e a regra que você criou; não são recomendação de compra ou venda. Para mudar ou desligar: Ferramentas › Contas a vencer › Avisos por e-mail.</p>'
   });
   rfnAvisosChamar_('pendentes');
 }

@@ -14,6 +14,7 @@
   }
 
   function linhaItem(i) {
+    if (i.tipo === "mercado") return "📈 " + esc(i.texto);
     if (i.tipo === "meta") return "🎯 " + esc(i.nome) + ": " + i.pct + "% do limite (" + brl0(i.valor) + ")";
     var q = i.dias === 0 ? "vence hoje" : i.dias === 1 ? "vence amanhã" : "vence em " + i.dias + " dias";
     return "🧾 " + esc(i.nome) + " · " + brl0(i.valor) + " · " + q;
@@ -35,6 +36,7 @@
       '<div class="field">Quando</div><select class="inp" id="avDias"' + dis + ">" + opts + "</select>" +
       '<label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin:10px 0 4px"><input type="checkbox" id="avContas"' + (c.contas ? " checked" : "") + dis + "> Contas do mês a vencer</label>" +
       '<label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin:4px 0"><input type="checkbox" id="avMetas"' + (c.metas ? " checked" : "") + dis + "> Limite de categoria perto de estourar (Orçamento)</label>" +
+      '<label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin:4px 0"><input type="checkbox" id="avMerc"' + (c.mercado ? " checked" : "") + dis + "> Alertas de mercado (criados na Watchlist)</label>" +
       (c.pode_editar ? '<div class="rowbtn"><button class="gbtn" id="avPrev">Ver prévia de hoje</button><button class="gbtn save2" id="avSave">Salvar avisos</button></div>'
                      : '<div style="font-size:11px;color:var(--mut);margin-top:8px">Só o dono do cofre altera os avisos.</div>') +
       '<div id="avOut" style="font-size:12px;line-height:1.7;margin-top:10px"></div>';
@@ -45,7 +47,7 @@
       try {
         await rpc("avisos_config_salvar", { p_cofre: cofre, p_cfg: {
           ligado: box.querySelector("#avLig").checked, dias_antes: +box.querySelector("#avDias").value,
-          contas: box.querySelector("#avContas").checked, metas: box.querySelector("#avMetas").checked } });
+          contas: box.querySelector("#avContas").checked, metas: box.querySelector("#avMetas").checked, mercado: box.querySelector("#avMerc").checked } });
         toast(box.querySelector("#avLig").checked ? "✅ Avisos ligados" : "Avisos desligados neste cofre");
       } catch (e) { toast("⚠️ " + e.message); }
       b.disabled = false; b.textContent = "Salvar avisos";
