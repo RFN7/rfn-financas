@@ -67,6 +67,8 @@ export async function chamarClaude(c: Chamada): Promise<{ resposta: Anthropic.Be
   const modelo = teto.modelo || "claude-opus-5-5";
   const t0 = Date.now();
   // fallbacks "default": se o modelo recusar por política, a própria API tenta outro modelo na mesma chamada.
+  // O Haiku 5.5 não tem esse recurso: nele a recusa volta como stop_reason "refusal" e vira status "recusa".
+  const comFallback = /^claude-(opus|sonnet|fable)-/.test(modelo);
   const params = {
     model: modelo,
     max_tokens: c.maxTokens ?? 16000,
@@ -74,8 +76,7 @@ export async function chamarClaude(c: Chamada): Promise<{ resposta: Anthropic.Be
     messages: c.messages,
     ...(c.tools ? { tools: c.tools } : {}),
     output_config: { effort: c.effort ?? "low" },
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    ...(comFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {}),
   } as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
   let resposta: Anthropic.Beta.Messages.BetaMessage;
   try {
