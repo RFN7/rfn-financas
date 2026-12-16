@@ -1,5 +1,7 @@
 # Fase 5: Assistente, RAG e relatórios (plano aprovado)
 
+**Andamento (16/12/2026):** 5.1 feita (PR #19, modelo já trocado para Haiku 5.5 no banco). **O dono aprovou o Haiku 5.5 (~R$ 2/mês) e decidiu deixar o assistente (5.2 em diante e a chave da Anthropic) para o final do projeto.** Até lá: sem chave, nenhuma chamada e custo zero.
+
 **Decisões do dono (16/12/2026, revisadas: "a forma mais barata, com segurança"):**
 1. **IA do assistente: Claude Haiku 5.5** (`claude-haiku-5-5`, esforço baixo), pela API da Anthropic, que **não usa os dados enviados para treinar**. Custa ~R$ 0,01–0,02 por pergunta (~R$ 1–2 por mês). Se a avaliação (5.3/5.7) mostrar erro de número que o validador não pegue, sobe para o Opus 5.5 (R$ 0,30–0,50 por pergunta), trocando só `ai.config.modelo`.
 2. **Gemini grátis fica fora dos dados pessoais**: no plano grátis o Google pode usar o que recebe para melhorar os produtos e pessoas podem revisar. Continua só onde já está (leitura de fatura) e nos embeddings de documentos **públicos** da 5.4.
