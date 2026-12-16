@@ -15,3 +15,6 @@ verify_jwt = false
 
 [functions.pluggy]
 verify_jwt = false
+
+[functions.assistente]
+verify_jwt = false
