@@ -78,6 +78,7 @@ Deno.serve(async (req)=>{
       if(isDate(inp.date)) e.date=inp.date;
       if(inp.parc!==undefined) e.parc=Math.max(1,Math.min(60,parseInt(inp.parc)||1));
       if(inp.fixed!==undefined) e.fixed=!!inp.fixed;
+      if(inp.rev!==undefined) e.rev=!!inp.rev; // 16/12/2026: "Pix a revisar" (painel) marca como conferido
       await putRow(rowId,data); return j({ ok:true, entry:e });
     }
     if(action==="boxes"){

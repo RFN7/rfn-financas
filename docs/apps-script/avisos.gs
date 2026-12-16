@@ -1,4 +1,4 @@
-// RFN Finanças · avisos de vencimento, alertas de mercado e coletas com problema por e-mail (Fases 3.5, 4.7 e 4.8, ADR 0003).
+// RFN Finanças · avisos de vencimento, alertas de mercado, coletas com problema, movimentações de ontem e lançamentos a revisar por e-mail (Fases 3.5, 4.7, 4.8; 16/12/2026).
 // Arquivo "avisos.gs" do Apps Script que já lê os e-mails do BTG ("Projeto sem título").
 // Precisa da propriedade do script RFN_AVISOS_TOKEN (token de dispositivo com escopo avisos:*;
 // o valor fica no Chaves do Mac como "RFN token Apps Script Avisos", nunca neste arquivo).
@@ -28,6 +28,9 @@ function rfnAvisosDiario() {
     if (i.tipo === 'coleta') return '<li>⚠️ ' + esc(i.texto) + '</li>';
     var cofre = i.cofre === 'casa' ? '🏠 Casa' : '👤 Pessoal';
     if (i.tipo === 'mercado') return '<li>' + cofre + ' · 📈 ' + esc(i.texto) + '</li>';
+    if (i.tipo === 'movimentos') return '<li>' + cofre + ' · 💸 ' + esc(i.texto) + '</li>';
+    if (i.tipo === 'revisar') return '<li>' + cofre + ' · 🔎 <b>' + esc(i.texto) + '</b></li>';
+    if (!i.vence) return '<li>' + cofre + ' · ' + esc(i.texto || i.nome || '') + '</li>';
     if (i.tipo === 'meta') return '<li>' + cofre + ' · 🎯 <b>' + esc(i.nome) + '</b>: ' + i.pct + '% do limite do mês (' + brl(i.valor) + ')</li>';
     var q = i.dias === 0 ? 'vence <b>hoje</b>' : i.dias === 1 ? 'vence <b>amanhã</b>' : 'vence em ' + i.dias + ' dias (' + i.vence.slice(8, 10) + '/' + i.vence.slice(5, 7) + ')';
     return '<li>' + cofre + ' · 🧾 <b>' + esc(i.nome) + '</b> · ' + brl(i.valor) + ' · ' + q + '</li>';
@@ -38,7 +41,7 @@ function rfnAvisosDiario() {
     subject: 'RFN Finanças: ' + n + (n === 1 ? ' aviso' : ' avisos') + ' para hoje',
     htmlBody: '<p>Olá! Seus avisos de hoje:</p><ul>' + linhas.join('') + '</ul>' +
       '<p><a href="https://rfn7.github.io/rfn-financas/painel.html">Abrir o painel</a> para marcar como pago.</p>' +
-      '<p style="color:#888;font-size:12px">Contas e limites avisam uma vez por mês. Alertas de mercado (📈) descrevem só o fato e a regra que você criou; não são recomendação de compra ou venda. ⚠️ indica uma coleta automática com problema: os números dela ficam parados na última data. Para mudar ou desligar: Ferramentas › Contas a vencer › Avisos por e-mail.</p>'
+      '<p style="color:#888;font-size:12px">Contas e limites avisam uma vez por mês. Alertas de mercado (📈) descrevem só o fato e a regra que você criou; não são recomendação de compra ou venda. ⚠️ indica uma coleta automática com problema: os números dela ficam parados na última data. 💸 resume o que entrou e saiu ontem; 🔎 conta os lançamentos que pedem sua conferência. Para mudar ou desligar: Ferramentas › Contas a vencer › Avisos por e-mail.</p>'
   });
   rfnAvisosChamar_('pendentes');
 }

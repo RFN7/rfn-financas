@@ -59,7 +59,7 @@ Deno.serve(async (req)=>{
     if(!Array.isArray(data.entries)) data.entries=[];
     if(action==="check"){
       const ext=String(inp.ext||"");
-      return j({ ok:true, dup: !!ext && data.entries.some((e:any)=>e.ext===ext) });
+      return j({ ok:true, dup: !!ext && (data.entries.some((e:any)=>e.ext===ext) || (Array.isArray(data.transfers) && data.transfers.some((t:any)=>t.ext===ext))) });
     }
     const items = Array.isArray(inp.items) ? inp.items : [inp];
     const results:any[]=[]; let added=0;
@@ -67,8 +67,17 @@ Deno.serve(async (req)=>{
       const amount=parseAmt(it.amount);
       if(!amount||amount<=0||isNaN(amount)){ results.push({ext:it.ext||null,ok:false,error:"valor invalido"}); continue; }
       const ext=String(it.ext||"").slice(0,100);
-      if(ext && data.entries.some((e:any)=>e.ext===ext)){ results.push({ext,ok:true,dup:true}); continue; }
+      if(!Array.isArray(data.transfers)) data.transfers=[];
+      if(ext && (data.entries.some((e:any)=>e.ext===ext) || data.transfers.some((t:any)=>t.ext===ext))){ results.push({ext,ok:true,dup:true}); continue; }
       const type=(it.type==="in")?"in":"out";
+      // 16/12/2026: Pix entre as contas do próprio dono vai para data.transfers (aparece no painel, não soma em ganho nem gasto)
+      if(it.kind==="transf"){
+        const t:any={ id:newId(), date:isDate(it.date)?it.date:today(), desc:cleanDesc(it.desc||"Transferência"), type, amount, src:"btg" };
+        if(ext) t.ext=ext;
+        data.transfers.push(t); added++;
+        results.push({ext:ext||null,ok:true,dup:false,id:t.id,kind:"transf",desc:t.desc,amount:t.amount,type:t.type});
+        continue;
+      }
       const desc=cleanDesc(it.desc||it.cat||"BTG");
       let cat=(it.cat||"").toString().slice(0,40);
       // DIRECIONA pelo que está escrito: IA decide a categoria das saídas sem categoria clara
@@ -76,8 +85,12 @@ Deno.serve(async (req)=>{
       if(!cat) cat="Outros";
       const entry:any={ id:newId(), date:isDate(it.date)?it.date:today(), desc, cat, parc:Math.max(1,Math.min(60,parseInt(it.parc)||1)), type, amount, fixed:!!it.fixed, src:"btg" };
       if(ext) entry.ext=ext;
+      if(["pix","boleto","conta","tef","ted"].includes(it.meio)) entry.meio=it.meio;
+      // 16/12/2026: lançamento manual (sem ext) de mesmo valor e tipo até 2 dias antes/depois = possível duplicata; vai para "Pix a revisar"
+      const dia=(d:string)=>Date.parse(d+"T12:00:00Z")/86400000;
+      if(data.entries.some((e:any)=>!e.ext && (e.type==="in"?"in":"out")===type && Number(e.amount)===amount && isDate(e.date) && Math.abs(dia(e.date)-dia(entry.date))<=2)) entry.dupSusp=true;
       data.entries.push(entry); added++;
-      results.push({ext:ext||null,ok:true,dup:false,id:entry.id,cat:entry.cat,desc:entry.desc,amount:entry.amount,type:entry.type});
+      results.push({ext:ext||null,ok:true,dup:false,id:entry.id,cat:entry.cat,desc:entry.desc,amount:entry.amount,type:entry.type,dupSusp:!!entry.dupSusp});
     }
     if(added>0){ const st=await putRow(rowId,data); if(st>=300) return j({error:"falha ao salvar",st},500); }
     return j({ ok:true, cofre, added, total:data.entries.length, results });
