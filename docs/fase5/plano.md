@@ -1,4 +1,12 @@
-# Fase 5: Assistente, RAG e relatórios (plano para aprovação)
+# Fase 5: Assistente, RAG e relatórios (plano aprovado)
+
+**Decisões do dono (16/12/2026):**
+1. **IA do assistente: Claude Opus 5.5** (`claude-opus-5-5`, esforço baixo), pela API da Anthropic, que não usa os dados enviados para treinar. Gemini fica só na leitura de fatura (já existente) e nos embeddings de documentos **públicos** da 5.4. Gemini grátis descartado para dados pessoais (pode usar os dados para treinar).
+2. **Teto mensal: R$ 60** (gasto calculado em US$ e convertido pela PTAX do dia). Atingiu, o assistente para e avisa.
+3. **Ordem:** 5.1 → 5.3 primeiro (assistente com os dados do dono), depois 5.4.
+4. **Resumo do mês no e-mail do dia 1º:** sim (5.5).
+
+Estimativa (16/12/2026, US$ 1 = R$ 5,77): R$ 0,30–0,50 por pergunta, R$ 30–50 por mês com uso de ~100 perguntas; custo real medido na 5.1 antes de liberar. Só gasta quando alguém pergunta (ou no resumo do dia 1º).
 
 16/12/2026. Base: §7–§9 do RFN_MASTER_ARCHITECTURE.md, adaptados à decisão "só Supabase + GitHub" (ADR 0001): **sem FastAPI, sem LangGraph em servidor próprio**. Os agentes rodam em Edge Functions (TypeScript) e os trabalhos pesados (PDFs, embeddings em lote, avaliação) no GitHub Actions, como nas coletas da Fase 4.
 
