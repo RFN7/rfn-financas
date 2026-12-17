@@ -1,0 +1,32 @@
+name: Coleta de documentos oficiais
+
+# Fase 5.4: baixa documentos PÚBLICOS para a busca do assistente (scripts/docs_coleta.py, testado em tests/py):
+# fatos relevantes/comunicados/proventos da CVM (ações da Watchlist), Fundos.NET da B3 (FIIs da Watchlist)
+# e as últimas atas do Copom. Só documento novo é baixado. Embeddings são feitos na mktingest (chave no Supabase).
+on:
+  schedule:
+    - cron: "0 12 * * 2"   # terça, 09h em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      # Python próprio: o pypdf instala no site-packages dele (o -I da coleta ignora a pasta do usuário)
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Testes da coleta antes de enviar
+        run: python3 -m pip install -q pytest pypdf==5.1.0 && python3 -m pytest -q tests/py
+      - name: Coletar e enviar
+        env:
+          RFN_MKT_TOKEN: ${{ secrets.RFN_MKT_TOKEN }}
+        run: python3 -I scripts/docs_coleta.py
