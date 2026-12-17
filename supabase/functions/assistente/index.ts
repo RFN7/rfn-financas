@@ -1,0 +1,62 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { authorize, AuthError, corsHeaders } from "../_shared/auth.ts";
+import { chamarClaude, LlmBloqueado, textoDe } from "../_shared/llm.ts";
+// assistente · Fase 5.1 (docs/fase5/plano.md). Só leitura: não grava lançamento, não move dinheiro.
+//   action "status": uso do mês (gasto em R$, teto, modelo, últimas chamadas). Não chama a IA.
+//   action "teste":  uma chamada mínima ao Claude para medir custo real e conferir a chave.
+//                    Não envia nenhum dado financeiro. Respeita o teto como qualquer chamada.
+// A pergunta com ferramentas ("Pergunte ao RFN") entra na 5.3, nesta mesma função.
+
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+Deno.serve(async (req) => {
+  const CORS = corsHeaders(req);
+  const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return j({ error: "use POST" }, 405);
+  try {
+    let who;
+    try { who = await authorize(req, "assistente", null, "read"); }
+    catch (e) { if (e instanceof AuthError) return j({ error: e.message }, e.status); throw e; }
+    if (who.kind !== "user" || !who.userId) return j({ error: "o assistente é só para quem está logado no painel" }, 403);
+    const inp = await req.json().catch(() => ({}));
+
+    if (inp.action === "status") {
+      // lê com a sessão do próprio usuário (a função do banco confere se é membro)
+      const r = await fetch(`${SB_URL}/rest/v1/rpc/ia_uso_resumo`, {
+        method: "POST",
+        headers: { apikey: SB_ANON, Authorization: req.headers.get("authorization")!, "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (!r.ok) return j({ error: "falha ao ler o uso" }, 502);
+      return j({ ...(await r.json()), chave_configurada: !!Deno.env.get("ANTHROPIC_API_KEY") });
+    }
+
+    if (inp.action === "teste") {
+      try {
+        const { resposta, custo } = await chamarClaude({
+          userId: who.userId,
+          tipo: "teste",
+          system: "Você é o teste de conexão do app RFN Finanças. Responda em português, numa frase curta.",
+          messages: [{ role: "user", content: "Confirme que a conexão funciona." }],
+          maxTokens: 2000,
+          effort: "low",
+        });
+        return j({
+          ok: true, texto: textoDe(resposta), modelo: resposta.model, parada: resposta.stop_reason,
+          tokens: { entrada: resposta.usage.input_tokens, saida: resposta.usage.output_tokens }, custo,
+        });
+      } catch (e) {
+        if (e instanceof LlmBloqueado) return j({ ok: false, codigo: e.codigo, error: e.message }, e.status);
+        console.error("assistente teste", e);
+        return j({ ok: false, error: "a IA não respondeu; tente de novo mais tarde" }, 502);
+      }
+    }
+
+    return j({ error: "action deve ser status ou teste" }, 400);
+  } catch (e) {
+    console.error("assistente", e);
+    return j({ error: "erro interno" }, 500);
+  }
+});

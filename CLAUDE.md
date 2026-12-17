@@ -1,6 +1,6 @@
 # CLAUDE.md — RFN Finanças: documentação completa e regras de trabalho
 
-Atualizado em 15/12/2026 (Fase 4 concluída, etapas 4.1–4.8). Este arquivo é o ponto de partida para qualquer pessoa ou IA que vá mexer no projeto: **o que existe, como funciona, como mudar sem quebrar** e o que vem depois. Detalhes extras: [DOCS.md](DOCS.md) (técnico), [RUNBOOK.md](RUNBOOK.md) (o que fazer quando quebra), [README.md](README.md) (uso), `docs/adr/` (decisões), `docs/fase4/plano.md` (plano da fase atual).
+Atualizado em 16/12/2026 (Fase 4 concluída; Fase 5 em andamento, 5.1 feita). Este arquivo é o ponto de partida para qualquer pessoa ou IA que vá mexer no projeto: **o que existe, como funciona, como mudar sem quebrar** e o que vem depois. Detalhes extras: [DOCS.md](DOCS.md) (técnico), [RUNBOOK.md](RUNBOOK.md) (o que fazer quando quebra), [README.md](README.md) (uso), `docs/adr/` (decisões), `docs/fase5/plano.md` (plano da fase atual).
 
 ---
 
@@ -108,6 +108,9 @@ Leitura só por `authenticated` (RLS `using (true)`); anônimo revogado. Gravaç
 | `mkt.fundamentos`, `mkt.cvm_tickers` | CVM dados abertos: DFP (balanço anual) + FCA (código → CNPJ) | `cvm.yml` (segundas 09h BRT) |
 | `mkt.coletas` | Log de toda coleta (fonte, ok/erro, linhas, HTTP) | — |
 
+### 4.3b Schema `ai` (assistente de IA, Fase 5.1)
+Fechado para anônimo, não exposto na API. `ai.config` (linha única: ligado, modelo `claude-haiku-5-5` desde 16/12/2026, teto mensal em R$, padrão 60), `ai.precos` (US$ por milhão de tokens por modelo, conferido em 16/12/2026), `ai.execucoes` (cada chamada: tipo, status, tokens, custo US$/R$, PTAX; **não guarda texto de pergunta nem de resposta**; RLS: cada um lê as próprias). Câmbio: série `dolar_ptax` (SGS 1) coletada junto com o BCB. Funções: `public.ia_teto_verificar()` e `public.ia_registrar(p)` (só `service_role`, chamadas por `_shared/llm.ts`); `public.ia_uso_resumo()` e `public.ia_config_salvar(p_teto, p_ativo)` (painel; `security definer` de propósito, conferem membro/dono por dentro). Sem PTAX dos últimos 10 dias, o assistente não chama a IA. Modelo fora da tabela é cobrado pelo maior preço (`preco_estimado`).
+
 ### 4.4 Funções do banco (estado real em 15/12/2026)
 
 **Chamadas pelo app** (`security invoker`, só `authenticated`):
@@ -144,6 +147,7 @@ Auxiliares em `fin` (invoker, `authenticated`): `fin.alertas_avaliar(p_vaults)` 
 | `btgingest` | Pix do BTG (dedup por `ext`) | Apps Script | token `btgingest:pessoal` |
 | `avisos` | `previa` (painel) e `pendentes` (registra): contas, metas e alertas de mercado | painel, Apps Script 8h | sessão / token `avisos:*` |
 | `mktingest` | Recebe dados públicos: fonte `tesouro`, `b3` (`linhas`) ou `cvm` (`tickers`, `fundamentos`), valida campo a campo e chama `*_ingerir` | GitHub Actions | **só** token `mktingest:*` (sessão de usuário → 403) |
+| `assistente` | `status` (uso do mês) e `teste` (chamada mínima ao Claude, sem dado financeiro); 5.3 adiciona as perguntas | painel | **só** sessão |
 | `pluggy` | Desativada (410) | ninguém | — |
 
 - Todas com `verify_jwt=false`; a autorização é o `authorize(req, fn, cofre|null, 'read'|'write')`.
@@ -152,7 +156,7 @@ Auxiliares em `fin` (invoker, `authenticated`): `fin.alertas_avaliar(p_vaults)` 
 - Deploy: `scripts/deploy-functions.sh <nome>` (Supabase CLI) **ou** MCP `deploy_edge_function` enviando `index.ts` + `../_shared/auth.ts`. O repositório é a fonte da verdade.
 
 ### Segredos e tokens (só nomes, nunca valores)
-- Supabase Secrets: `GEMINI_API_KEY`.
+- Supabase Secrets: `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` (Fase 5, criada pelo dono no Console da Anthropic; toda chamada passa por `_shared/llm.ts`, que confere o teto antes e registra o custo depois; SDK `npm:@anthropic-ai/sdk` com versão fixa e publicada há mais de 24 h).
 - Apps Script (Propriedades): `RFN_DEVICE_TOKEN` (token "Apps Script BTG (Gmail) v2", `btgingest:pessoal`), `RFN_AVISOS_TOKEN` ("Apps Script Avisos (Gmail) v2", `avisos:*`).
 - GitHub Secret `RFN_MKT_TOKEN` (token "GitHub Actions Mercado (Tesouro)", `mktingest:*`, usado por Tesouro, B3 e CVM). Cópia local no Keychain: serviço "RFN token GitHub Actions Mercado", conta `rfn`.
 - Criar/revogar token: RUNBOOK §4 (gera com `openssl rand -hex 24`, prefixo `rfn_dev_`, grava só o hash).
