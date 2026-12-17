@@ -227,7 +227,7 @@ Semântica de lançamento: `parc:1` avulso; `parc:N` parcelado (`amount` = total
 | 4.7 | Alertas de mercado determinísticos no e-mail das 8h (Watchlist › Alertas) | PR #16 (15/12/2026) |
 | 4.8 | Fechamento: monitor de coletas (Indicadores + e-mail), RUNBOOK §15, `docs/fase4/relatorio.md` | PR #17 (15/12/2026) |
 | **Fase 4** | **concluída** | 15/12/2026 |
-| 4.5b (opcional) | Ações/FIIs no Patrimônio (conta ligada a código + quantidade) | não iniciada |
+| 4.5b | Ações/FIIs no Patrimônio: `fin.contas.b3_ticker` + `b3_qtd`, saldo = cotas × fechamento B3 (`patrimonio_resumo`); código entra na Watchlist e o card Minhas ações mostra cotas e posição (migration 20261217043901) | concluída 17/12/2026 |
 | 5 | RAG, agentes (somente leitura), relatório completo | futura |
 
 ### Lições aprendidas
