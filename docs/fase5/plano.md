@@ -1,0 +1,72 @@
+# Fase 5: Assistente, RAG e relatórios (plano aprovado)
+
+**Andamento (16/12/2026):** 5.1 feita (PR #19, modelo já trocado para Haiku 5.5 no banco). **O dono aprovou o Haiku 5.5 (~R$ 2/mês) e decidiu deixar o assistente (5.2 em diante e a chave da Anthropic) para o final do projeto.** Até lá: sem chave, nenhuma chamada e custo zero.
+
+**Decisões do dono (16/12/2026, revisadas: "a forma mais barata, com segurança"):**
+1. **IA do assistente: Claude Haiku 5.5** (`claude-haiku-5-5`, esforço baixo), pela API da Anthropic, que **não usa os dados enviados para treinar**. Custa ~R$ 0,01–0,02 por pergunta (~R$ 1–2 por mês). Se a avaliação (5.3/5.7) mostrar erro de número que o validador não pegue, sobe para o Opus 5.5 (R$ 0,30–0,50 por pergunta), trocando só `ai.config.modelo`.
+2. **Gemini grátis fica fora dos dados pessoais**: no plano grátis o Google pode usar o que recebe para melhorar os produtos e pessoas podem revisar. Continua só onde já está (leitura de fatura) e nos embeddings de documentos **públicos** da 5.4.
+3. **Minimização de dados** (vale para qualquer modelo): o assistente recebe só o resultado das ferramentas (totais, categorias, datas), nunca o JSON inteiro do cofre, e-mail, nomes de terceiros ou descrições livres dos lançamentos que não sejam necessárias para a pergunta.
+4. **Teto mensal: R$ 60** (trava de segurança; com o Haiku o gasto esperado é bem menor). Atingiu, o assistente para e avisa. Segunda trava: limite de gasto no Console da Anthropic.
+5. **Ordem:** 5.1 → 5.3 primeiro, depois 5.4. **Resumo do mês no e-mail do dia 1º:** sim.
+
+Câmbio de referência: US$ 1 = R$ 5,77 (PTAX 16/12/2026). Custo real medido na 5.1 antes de liberar. Só gasta quando alguém pergunta (ou no resumo do dia 1º).
+
+## Como é hoje / como fica
+
+| | Hoje (fim da Fase 4) | Depois da Fase 5 |
+|---|---|---|
+| Perguntar algo | Você abre cada tela (Relatório, Orçamento, Patrimônio, Watchlist) e junta as informações sozinho | **"Pergunte ao RFN"** no painel: "quanto gastei com mercado em novembro comparado à média?", "como está meu patrimônio contra o CDI?". A resposta traz os números **com fonte e data** |
+| Origem dos números | Telas calculam no banco | O assistente **só usa as mesmas funções do banco** (ferramentas). Ele nunca faz conta "de cabeça" e, se a ferramenta não traz o dado, responde **"dado indisponível"** |
+| Documentos | Nenhum (só números da CVM/B3/BCB) | Busca em **documentos oficiais** (fatos relevantes e comunicados da CVM das empresas da Watchlist, atas do Copom) com **citação do trecho e link** |
+| Relatórios | Relatório do mês com números | + **resumo escrito do mês** (o que mudou, onde estourou a meta, o que vence), gerado em cima dos números já calculados, e **ficha da empresa** (versão enxuta do relatório de 20 seções) |
+| Uso pelo Claude | Não existe | **Servidor MCP `rfn` somente leitura**: o Claude/Claude Code consulta seus dados pelo mesmo conjunto de ferramentas, com token próprio |
+| Qualidade | — | Conjunto de perguntas de teste rodando no CI: todo número da resposta tem que existir na saída de uma ferramenta |
+
+Continua valendo: **nada move dinheiro**, nada de recomendação de compra/venda, tudo **somente leitura**. Toda resposta de mercado termina com o aviso "conteúdo educacional, não é recomendação".
+
+## Arquitetura
+
+```
+painel ── sessão ──▶ Edge Function pergunta ──▶ LLM (com ferramentas)
+                          │  chama só ferramentas (rpc security invoker, RLS do seu cofre)
+                          │  validador: todo número citado veio de uma ferramenta?
+                          └─▶ ai.execucoes / ai.passos (custo, tempo, ferramentas, fontes)
+GitHub Actions (semanal) ─▶ baixa documentos oficiais ─▶ trechos + embeddings ─▶ mktingest ─▶ docs.*
+Claude / Claude Code ── token mcp:read ──▶ Edge Function mcp (mesmas ferramentas, só leitura)
+```
+
+- **Um agente com ferramentas, não dez.** O plano mestre previa um "Chief Analyst" com 10 especialistas. Aqui o começo é **um assistente** com ferramentas bem definidas; especialistas só entram se a avaliação (5.7) mostrar ganho medido.
+- **Validador determinístico** (código, não IA): confere números e datas da resposta contra a saída das ferramentas. Se reprovar, a resposta volta uma vez para correção e, se reprovar de novo, mostra só os dados das ferramentas.
+- **Dados pessoais não viram embedding.** O RAG indexa só documentos **públicos**. Os seus lançamentos vão para o LLM apenas como resultado de ferramenta, na hora da pergunta, e não ficam guardados no provedor além do que os termos dele preveem (conferir na 5.1).
+- **GraphRAG fica fora** desta fase. No máximo um grafo simples e sem IA (empresa ↔ setor ↔ ativo da watchlist), se a 5.7 mostrar perguntas que o RAG comum erra.
+
+## Etapas (um PR cada, CI verde e sua conferência)
+
+| Etapa | O que entra | Teste |
+|---|---|---|
+| 5.1 Base `ai` + camada de LLM | Schema `ai` (execuções, passos, custo, avaliações), fechado para anônimo como `fin`/`mkt`. `_shared/llm.ts`: uma interface só para o provedor escolhido (abaixo). **Teto de gasto mensal** no banco: passou, o assistente responde "limite do mês atingido" | Chamada de teste registra tokens e custo; teto bloqueia |
+| 5.2 Ferramentas | Catálogo de ferramentas somente leitura em cima das funções que já existem: resumo do mês, gastos por categoria, metas, contas a vencer, patrimônio, indicadores, Tesouro, watchlist/fundamentos. Cada uma devolve `{valor, unidade, fonte, data}` | Cada ferramenta = mesmo número da tela correspondente |
+| 5.3 "Pergunte ao RFN" | Edge Function `pergunta` (sessão do usuário, `authorize()`), validador, tela no painel com fontes clicáveis e histórico | 20 perguntas reais conferidas à mão; pergunta sem dado responde "dado indisponível" |
+| 5.4 RAG de documentos públicos | Schema `docs` (documentos com hash/versão/validade, trechos com `vector` + `tsvector`, índices HNSW e GIN). Coleta semanal no GitHub Actions: CVM IPE (fatos relevantes/comunicados) das empresas da Watchlist + atas do Copom. Busca híbrida (vetor + palavra-chave, fusão RRF) | Resposta cita o trecho e a página certos; documento antigo marcado "substituído" |
+| 5.5 Resumo escrito do mês | Texto curto gerado em cima do Relatório do mês (números das ferramentas, nunca inventados), no painel e opcionalmente no e-mail das 8h do dia 1º | Todo número do texto bate com o Relatório |
+| 5.6 Ficha da empresa | Relatório enxuto por ação da Watchlist: cotação, múltiplos (4.6), fatos relevantes recentes (5.4), "pontos de atenção" marcados como opinião, seção "limitações" obrigatória | Sem campo sem fonte; aviso presente |
+| 5.7 Avaliação no CI | Conjunto de perguntas de referência (sem dados pessoais no repositório: o teste roda com dados sintéticos isolados, nunca gravados em produção). Métricas: fidelidade numérica (meta 100%), acerto de citação, taxa de "dado indisponível" correto | CI falha se a fidelidade cair |
+| 5.8 MCP + fechamento | Edge Function `mcp` (MCP por HTTP) com as ferramentas da 5.2, token de dispositivo escopo `mcp:read`; CLAUDE.md, RUNBOOK e relatório da fase | Claude Code lista e chama as ferramentas; token revogado → 403 |
+
+## Segurança e custos
+
+- Nada de chave no código: chave do LLM só em Secret do Supabase; tokens novos (`mcp:read`) só com hash no banco e cópia no Keychain.
+- Ferramentas são funções `security invoker`: o assistente enxerga **exatamente** o que você enxerga, nada além (RLS por cofre).
+- Prompt do sistema proíbe recomendação e ordens; o validador e o aviso fixo garantem isso no texto final.
+- Custo: Supabase e GitHub continuam no plano grátis. O LLM tem **custo por uso**: na 5.1 eu meço o gasto real por pergunta e mostro a você antes de liberar. O teto mensal impede surpresa.
+
+## Dúvidas para você decidir
+
+1. **Provedor de IA do assistente:**
+   (a) **Gemini**, que já está no projeto (chave `GEMINI_API_KEY`). Custo zero ou baixo no plano grátis, mas no plano grátis o Google pode usar o que é enviado para melhorar os produtos dele, e são dados financeiros seus.
+   (b) **Claude (API da Anthropic)**. Você cria a conta e a chave no console; custo por uso, com o teto acima.
+   (c) Os dois atrás da mesma interface (Claude no assistente, Gemini continua só na leitura de fatura).
+2. **Embeddings** (só documentos públicos): usar o modelo de embeddings do Gemini (recomendado, pois só passa documento público) ou outro provedor.
+3. **Teto de gasto mensal** com IA (sugestão: começar baixo e subir se precisar).
+4. **Ordem:** começar pelo assistente com seus dados (5.1→5.3, recomendado) ou pelos documentos (5.4).
+5. Resumo do mês também no e-mail do dia 1º? (sim/não)
