@@ -43,7 +43,7 @@
 ## O que ficou de fora (de propósito)
 
 - brapi: sem token só serve 4 ações; trocada pela B3 oficial.
-- Ações/FIIs no Patrimônio (conta ligada a código + quantidade): etapa opcional **4.5b**, não iniciada.
+- Ações/FIIs no Patrimônio (conta ligada a código + quantidade): etapa **4.5b**, concluída em 17/12/2026 (migration 20261217043901).
 - RAG, agentes de análise e relatório completo: **Fase 5**, em cima destes dados, começando em modo somente leitura.
 
 ## Pendências do dono
