@@ -6,8 +6,12 @@
 //  - Nada grava, nada move dinheiro. Os números são os mesmos das telas do painel.
 //  - Toda saída traz `fonte` e `data`. Se a consulta falhar, devolve {ok:false, erro:"dado indisponível"}:
 //    o assistente nunca inventa número.
+//  - Fase 5.4: buscar_documentos / documentos_recentes leem só documentos PÚBLICOS (docs.*). A frase de busca vira
+//    embedding no Gemini (dado público); se ele falhar, a busca segue só por palavra-chave.
 //  - Minimização: só o necessário para a pergunta. Descrição de lançamento (nome de quem recebeu) só aparece
 //    em `maiores_gastos`, que é chamada quando a pergunta pede.
+
+import { embedar, paraVetor } from "./embed.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -22,6 +26,8 @@ type Ferramenta = {
 };
 
 const MES = { type: "string", description: "Mês no formato AAAA-MM. Sem informar = mês atual.", pattern: "^\\d{4}-(0[1-9]|1[0-2])$" };
+const TICKER = { type: "string", pattern: "^[A-Z0-9]{4,12}$", description: "Código do ativo da Watchlist, ex.: PETR4, HGLG11. Opcional." };
+const FONTE_DOC = { type: "string", enum: ["cvm", "fnet", "copom"], description: "cvm = empresas (CVM), fnet = fundos imobiliários (B3), copom = atas do Copom. Opcional." };
 const LIMITE_SAIDA = 12000; // caracteres de JSON por resultado (custo e minimização)
 
 async function rpc(fn: string, args: Json, ctx: Contexto): Promise<any> {
@@ -146,6 +152,39 @@ const LISTA: Ferramenta[] = [
         alertas: (a.itens || []).filter((x: any) => x.ativo !== false).map((x: any) => ({ tipo: x.tipo, ticker: x.ticker ?? null, valor: x.valor ?? null, situacao: x.agora?.texto ?? null })),
       };
     },
+  },
+  {
+    name: "buscar_documentos",
+    description: "Busca trechos em documentos oficiais PÚBLICOS já coletados pelo app: fatos relevantes, comunicados, avisos de dividendos/rendimentos e relatórios das ações e FIIs da Watchlist (CVM e B3 Fundos.NET) e as últimas atas do Copom (Banco Central). Devolve o trecho, o documento, a data, a página e o link. Use para perguntas sobre o que uma empresa ou fundo anunciou, dividendos/rendimentos anunciados, ou o que o Copom disse.",
+    input_schema: {
+      type: "object",
+      properties: {
+        consulta: { type: "string", minLength: 2, maxLength: 200, description: "Frase curta sobre o assunto, ex.: 'dividendos 3º trimestre', 'inflação e juros'. Sem dados pessoais nem valores do cofre." },
+        ticker: TICKER, fonte: FONTE_DOC,
+      },
+      required: ["consulta"],
+      additionalProperties: false,
+    },
+    run: async (inp, ctx) => {
+      const consulta = String(inp.consulta ?? "").trim().slice(0, 200);
+      if (consulta.length < 2) throw new Error("consulta vazia");
+      let vetor: string | null = null;
+      try { vetor = paraVetor((await embedar([consulta], "RETRIEVAL_QUERY", 1))[0]); } catch { vetor = null; } // sem Gemini: só palavra-chave
+      const r = await rpc("docs_buscar", { p_consulta: consulta, p_embedding: vetor, p_ticker: inp.ticker ?? null, p_fonte: inp.fonte ?? null, p_limite: 5 }, ctx);
+      return { ...r, aviso: "Trechos de documentos oficiais; conteúdo educacional, não é recomendação." };
+    },
+  },
+  {
+    name: "documentos_recentes",
+    description: "Lista os documentos oficiais mais recentes já coletados (mais novo primeiro) de um ativo da Watchlist ou as últimas atas do Copom: data, título, começo do texto e link. Use para 'o que a empresa anunciou por último' ou 'qual a última ata do Copom'.",
+    input_schema: {
+      type: "object",
+      properties: { ticker: TICKER, fonte: FONTE_DOC, quantidade: { type: "integer", minimum: 1, maximum: 8, description: "Quantos (padrão 5)." } },
+      additionalProperties: false,
+    },
+    run: async (inp, ctx) => await rpc("docs_recentes", {
+      p_ticker: inp.ticker ?? null, p_fonte: inp.fonte ?? null, p_limite: Math.min(Math.max(Number(inp.quantidade) || 5, 1), 8),
+    }, ctx),
   },
 ];
 

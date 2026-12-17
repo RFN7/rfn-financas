@@ -34,3 +34,27 @@ Deno.test("formato com ponto decimal também é conferido", () => {
   eq(conferir("Gastou 2945.65 reais.", saida).ok, true, "ponto decimal");
   eq(conferir("Gastou 2999.10 reais.", saida).ok, false, "ponto decimal errado");
 });
+
+// Fase 5.4: trecho de documento oficial (texto livre) também é fonte de números e datas.
+const doc = {
+  ok: true, fonte: "Documentos oficiais públicos", data: "2026-12-17",
+  trechos: [{
+    documento: "Fato Relevante: remuneração aos acionistas 3T26", data_documento: "2026-12-10",
+    texto: "Rio de Janeiro, 10 de dezembro de 2026 – A companhia aprovou remuneração de R$ 15,30 bilhões, equivalente a R$ 1,1873277 por ação, paga em 20/02/2027.",
+  }],
+};
+
+Deno.test("números e datas escritos no trecho do documento são aceitos", () => {
+  const r = conferir("O fato relevante de 10/12/2026 informa R$ 15,3 bilhões (R$ 1,19 por ação), com pagamento em 20/02/2027, referente ao 3T26.", [doc]);
+  eq(r, { ok: true, naoConferidos: [] }, "deveria passar");
+});
+
+Deno.test("número que não está no trecho continua barrado", () => {
+  const r = conferir("A companhia vai pagar R$ 2,50 por ação em 21/02/2027.", [doc]);
+  eq(r.naoConferidos, ["21/02/2027", "2,50"], "lista");
+});
+
+Deno.test("número quebrado pela extração do PDF é reconhecido", () => {
+  const quebrado = { ok: true, trechos: [{ texto: "A segunda parcela será paga em 2 2 de março de 2027, sendo R$ 0, 23172427 em JCP." }] };
+  eq(conferir("Será paga em 22/03/2027, com R$ 0,23172427 em JCP.", [quebrado]).ok, true, "deveria passar");
+});

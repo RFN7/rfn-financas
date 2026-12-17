@@ -1,7 +1,7 @@
 // _shared/validador.ts · Fase 5.3: conferidor DETERMINÍSTICO (código, não IA) da resposta do assistente.
 //
 // Todo número e toda data que aparecem no texto precisam existir na saída das ferramentas (ou na própria
-// pergunta). Arredondamento é aceito (R$ 2.945,65 → "R$ 2.946" ou "R$ 2,9 mil"); conta nova não é.
+// pergunta). Desde a 5.4 isso inclui números e datas escritos dentro de trechos de documentos oficiais. Arredondamento é aceito (R$ 2.945,65 → "R$ 2.946" ou "R$ 2,9 mil"); conta nova não é.
 // O que não confere volta na lista `naoConferidos`, e a resposta é refeita uma vez ou trocada pelos dados.
 
 export type Conferencia = { ok: boolean; naoConferidos: string[] };
@@ -13,12 +13,26 @@ function coletar(v: unknown, b: Base) {
   if (typeof v === "number" && Number.isFinite(v)) { b.numeros.push(v); return; }
   if (typeof v === "string") {
     const s = v.trim();
-    if (/^-?\d+(\.\d+)?$/.test(s)) b.numeros.push(Number(s));
+    if (/^-?\d+(\.\d+)?$/.test(s)) { b.numeros.push(Number(s)); return; }
     const d = s.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
     if (d) {
       const [, a, m, dia] = d;
       b.datas.add(`${m}/${a}`);
       if (dia) { b.datas.add(`${dia}/${m}/${a}`); b.datas.add(`${dia}/${m}`); }
+    }
+    // Fase 5.4: texto livre (trecho de documento oficial, título): números e datas escritos nele também valem
+    if (s.length > 10 && /\d/.test(s)) {
+      const t = juntarNumeros(s);
+      for (const n of numerosDoTexto(t)) { b.numeros.push(n.valor); if (n.semMult !== n.valor) b.numeros.push(n.semMult); }
+      for (const m of t.matchAll(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g)) {
+        const [dd, mm, aa] = [doisDig(m[1]), doisDig(m[2]), m[3]];
+        b.datas.add(`${dd}/${mm}/${aa}`); b.datas.add(`${dd}/${mm}`); b.datas.add(`${mm}/${aa}`);
+      }
+      for (const m of t.matchAll(/\b(\d{1,2})º? de (janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro) de (\d{4})\b/gi)) {
+        const mm = doisDig(String(MESES.indexOf(m[2].toLowerCase().replace("marco", "março")) + 1));
+        const dd = doisDig(m[1]);
+        b.datas.add(`${dd}/${mm}/${m[3]}`); b.datas.add(`${dd}/${mm}`); b.datas.add(`${mm}/${m[3]}`);
+      }
     }
     return;
   }
@@ -28,10 +42,20 @@ function coletar(v: unknown, b: Base) {
 
 const doisDig = (s: string) => s.padStart(2, "0");
 
+/** Números que a extração do PDF separou com espaço ("R$ 0, 2317", "2 2 de fevereiro"); mesma regra da coleta. */
+export function juntarNumeros(t: string): string {
+  return t
+    .replace(/(R\$ ?\d{1,3}) ?([.,]) (?=\d{2})/g, "$1$2")
+    .replace(/(?<!\d)(\d{1,3}) ?([.,]) (?=\d{3,})/g, "$1$2")
+    .replace(/(\d) ([.,])(?=\d)/g, "$1$2")
+    .replace(/\b([0-3]) ([0-9])(?= de (?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b)/gi, "$1$2");
+}
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
 /** Números do texto em formato brasileiro, com a precisão com que foram escritos. */
-function numerosDoTexto(t: string): { bruto: string; valor: number; tol: number }[] {
-  const out: { bruto: string; valor: number; tol: number }[] = [];
-  const re = /(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+,\d+|\d+\.\d{1,2}(?!\d)|\d+)(\s*(?:mil|milh[õo]es|milh[ãa]o)\b)?/gi;
+function numerosDoTexto(t: string): { bruto: string; valor: number; tol: number; semMult: number }[] {
+  const out: { bruto: string; valor: number; tol: number; semMult: number }[] = [];
+  const re = /(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+,\d+|\d+\.\d{1,2}(?!\d)|\d+)(\s*(?:mil|milh[õo]es|milh[ãa]o|bilh[õo]es|bilh[ãa]o|bi|mi)\b)?/gi;
   for (const m of t.matchAll(re)) {
     let s = m[1];
     let dec = 0;
@@ -39,10 +63,12 @@ function numerosDoTexto(t: string): { bruto: string; valor: number; tol: number 
     if (s.includes(",")) { dec = s.split(",")[1].length; s = s.replace(",", "."); }
     else if (/^\d+\.\d{1,2}$/.test(s)) dec = s.split(".")[1].length;
     let valor = Number(s);
+    const semMult = valor;
     let tol = 0.5 * Math.pow(10, -dec) + 1e-9;
-    const mult = m[2] ? (/mil\b/i.test(m[2]) && !/milh/i.test(m[2]) ? 1e3 : 1e6) : 1;
+    const suf = (m[2] || "").trim().toLowerCase();
+    const mult = !suf ? 1 : /^(bilh|bi$)/.test(suf) ? 1e9 : /^(milh|mi$)/.test(suf) ? 1e6 : 1e3;
     valor *= mult; tol *= mult;
-    out.push({ bruto: m[0].trim(), valor, tol });
+    out.push({ bruto: m[0].trim(), valor, tol, semMult });
   }
   return out;
 }
