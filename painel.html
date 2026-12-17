@@ -1194,7 +1194,7 @@ RFN.ready().then(load);
       resumoTxt=r.texto;
       box.style.color='var(--ink)';
       box.innerHTML='<div style="white-space:pre-wrap">'+r.texto.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div><div style="font-size:10.5px;color:var(--mut);margin-top:8px">✓ números conferidos · escrito pela IA a partir dos números abaixo</div>';
-    }).catch(function(e){semIA(String(e&&e.message||'Resumo escrito indisponível agora.').replace(/</g,'&lt;')+'.');});
+    }).catch(function(e){var m=String(e&&e.message||'resumo escrito indisponível agora').replace(/</g,'&lt;');semIA(m.charAt(0).toUpperCase()+m.slice(1)+'.');});
   }
 
   /* 7. Aporte automatico nas caixinhas */
