@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { authorize, AuthError, corsHeaders } from "../_shared/auth.ts";
 import { chamarClaude, LlmBloqueado, textoDe } from "../_shared/llm.ts";
 import { executarFerramenta, FERRAMENTAS } from "../_shared/ferramentas.ts";
+import { responder } from "../_shared/pergunta.ts";
 // assistente · Fase 5.1 (docs/fase5/plano.md). Só leitura: não grava lançamento, não move dinheiro.
 //   action "status": uso do mês (gasto em R$, teto, modelo, últimas chamadas). Não chama a IA.
 //   action "teste":  uma chamada mínima ao Claude para medir custo real e conferir a chave.
@@ -9,7 +10,8 @@ import { executarFerramenta, FERRAMENTAS } from "../_shared/ferramentas.ts";
 //   action "ferramentas": lista as ferramentas somente leitura (Fase 5.2). Não chama a IA.
 //   action "ferramenta":  roda UMA ferramenta com a sessão do usuário e devolve o resultado, sem IA e sem custo.
 //                         Serve para conferir que cada número é o mesmo da tela correspondente.
-// A pergunta com ferramentas ("Pergunte ao RFN") entra na 5.3, nesta mesma função.
+//   action "pergunta":    "Pergunte ao RFN" (Fase 5.3). A IA usa só as ferramentas acima, com a sessão do usuário;
+//                         o conferidor (_shared/validador.ts) checa cada número. Não guarda pergunta nem resposta.
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -70,7 +72,23 @@ Deno.serve(async (req) => {
       return j(r, r.ok === false ? 422 : 200);
     }
 
-    return j({ error: "action deve ser status, teste, ferramentas ou ferramenta" }, 400);
+    if (inp.action === "pergunta") {
+      const cofre = typeof inp.cofre === "string" ? inp.cofre : "";
+      if (!/^[a-z0-9-]{1,40}$/.test(cofre)) return j({ error: "cofre inválido" }, 400);
+      const pergunta = typeof inp.pergunta === "string" ? inp.pergunta.trim() : "";
+      if (pergunta.length < 2) return j({ error: "escreva a pergunta" }, 400);
+      if (pergunta.length > 500) return j({ error: "pergunta muito longa (até 500 letras)" }, 400);
+      const hoje = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+      try {
+        return j(await responder({ userId: who.userId, cofre, authorization: req.headers.get("authorization")!, pergunta, hoje }));
+      } catch (e) {
+        if (e instanceof LlmBloqueado) return j({ ok: false, codigo: e.codigo, error: e.message }, e.status);
+        console.error("assistente pergunta", e);
+        return j({ ok: false, error: "a IA não respondeu; tente de novo mais tarde" }, 502);
+      }
+    }
+
+    return j({ error: "action deve ser status, teste, ferramentas, ferramenta ou pergunta" }, 400);
   } catch (e) {
     console.error("assistente", e);
     return j({ error: "erro interno" }, 500);
