@@ -58,3 +58,10 @@ Deno.test("número quebrado pela extração do PDF é reconhecido", () => {
   const quebrado = { ok: true, trechos: [{ texto: "A segunda parcela será paga em 2 2 de março de 2027, sendo R$ 0, 23172427 em JCP." }] };
   eq(conferir("Será paga em 22/03/2027, com R$ 0,23172427 em JCP.", [quebrado]).ok, true, "deveria passar");
 });
+
+Deno.test("quantidade por extenso também é conferida", () => {
+  const dados = { ok: true, n_faltam: 9, falta_brl: 2480 };
+  eq(conferir("Nove contas, somando R$ 2.480, ficaram sem pagar.", [dados]).ok, true, "nove = 9 deveria passar");
+  eq(conferir("Doze contas ficaram sem pagar.", [dados]).naoConferidos, ["12"], "doze não está nos dados");
+  eq(conferir("Fevereiro teve sete dias úteis a menos? Não: setembro e dezembro.", [{ n: 7 }]).ok, true, "palavras parecidas não contam");
+});

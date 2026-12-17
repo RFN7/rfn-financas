@@ -1,4 +1,5 @@
 // RFN Finanças · avisos de vencimento, alertas de mercado, coletas com problema, movimentações de ontem e lançamentos a revisar por e-mail (Fases 3.5, 4.7, 4.8; 16/12/2026).
+// Fase 5.5 (17/12/2026): no dia 1º, um e-mail a mais com o resumo escrito do mês que fechou (rfnResumoMensal).
 // Arquivo "avisos.gs" do Apps Script que já lê os e-mails do BTG ("Projeto sem título").
 // Precisa da propriedade do script RFN_AVISOS_TOKEN (token de dispositivo com escopo avisos:*;
 // o valor fica no Chaves do Mac como "RFN token Apps Script Avisos", nunca neste arquivo).
@@ -19,6 +20,7 @@ function rfnAvisosChamar_(action) {
 }
 
 function rfnAvisosDiario() {
+  try { rfnResumoMensal(); } catch (e) { console.error('resumo do mês: ' + e); } // dia 1º; não impede os avisos
   // 1) prévia (não registra) → 2) envia o e-mail → 3) só então registra, para não perder aviso se o envio falhar
   var d = rfnAvisosChamar_('previa');
   if (!d.itens || !d.itens.length) return;
@@ -44,6 +46,31 @@ function rfnAvisosDiario() {
       '<p style="color:#888;font-size:12px">Contas e limites avisam uma vez por mês. Alertas de mercado (📈) descrevem só o fato e a regra que você criou; não são recomendação de compra ou venda. ⚠️ indica uma coleta automática com problema: os números dela ficam parados na última data. 💸 resume o que entrou e saiu ontem; 🔎 conta os lançamentos que pedem sua conferência. Para mudar ou desligar: Ferramentas › Contas a vencer › Avisos por e-mail.</p>'
   });
   rfnAvisosChamar_('pendentes');
+}
+
+// Fase 5.5: resumo escrito do mês anterior, só no dia 1º e uma vez por mês. A IA escreve no servidor e cada número é
+// conferido lá; o que não passa não vai no e-mail. Nada é gravado: só lê e manda para o próprio dono.
+function rfnResumoMensal(forcar) {
+  var tz = 'America/Sao_Paulo';
+  if (!forcar && Utilities.formatDate(new Date(), tz, 'd') !== '1') return;
+  var props = PropertiesService.getScriptProperties();
+  var r = rfnAvisosChamar_('resumo_mensal');
+  if (!r.ok || !r.cofres || !r.cofres.length) return;
+  if (!forcar && props.getProperty('RFN_RESUMO_ENVIADO') === r.mes) return;
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'RFN Finanças: resumo de ' + r.nome_mes, htmlBody: rfnResumoHtml_(r) });
+  if (!forcar) props.setProperty('RFN_RESUMO_ENVIADO', r.mes);
+}
+
+function rfnResumoHtml_(r) {
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var blocos = r.cofres.map(function (c) {
+    var nome = c.cofre === 'casa' ? '🏠 Casa' : c.cofre === 'pessoal' ? '👤 Pessoal' : esc(c.cofre);
+    var txt = c.texto ? esc(c.texto) : '<i>O resumo escrito não passou na conferência dos números; veja o Relatório do mês no painel.</i>';
+    return '<h3 style="margin:18px 0 6px">' + nome + '</h3><p style="margin:0;line-height:1.6">' + txt + '</p>';
+  });
+  return '<p>Olá! Este é o resumo de <b>' + esc(r.nome_mes) + '</b>:</p>' + blocos.join('') +
+    '<p style="margin-top:18px"><a href="https://rfn7.github.io/rfn-financas/painel.html">Abrir o painel</a> para ver os números completos.</p>' +
+    '<p style="color:#888;font-size:12px">Escrito pela IA a partir dos números do app; cada número foi conferido automaticamente antes do envio. Conteúdo educacional, não é recomendação de investimento.</p>';
 }
 
 function instalarGatilhoAvisos() {
