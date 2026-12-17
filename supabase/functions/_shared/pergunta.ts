@@ -8,7 +8,7 @@
 import type Anthropic from "npm:@anthropic-ai/sdk@1.21.0";
 import { chamarClaude, LlmBloqueado, textoDe } from "./llm.ts";
 import { executarFerramenta, FERRAMENTAS } from "./ferramentas.ts";
-import { conferir } from "./validador.ts";
+import { conferir, juntarNumeros } from "./validador.ts";
 
 type Msg = Anthropic.Beta.Messages.BetaMessageParam;
 type Saida = { ferramenta: string; entrada: unknown; saida: Record<string, unknown> };
@@ -76,7 +76,7 @@ export async function responder(p: { userId: string; cofre: string; authorizatio
       continue;
     }
 
-    texto = textoDe(resposta);
+    texto = juntarNumeros(textoDe(resposta)); // "R$ 0, 23" copiado de PDF vira "R$ 0,23"
     const conf = conferir(texto, saidas.map((s) => s.saida), p.pergunta);
     nao = conf.naoConferidos;
     if (conf.ok) break;
