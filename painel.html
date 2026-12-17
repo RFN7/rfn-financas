@@ -1177,11 +1177,24 @@ RFN.ready().then(load);
     var bills=billsOf(),paid=paidOf(mo),falta=bills.filter(function(b){return paid.indexOf(b.id)<0;}).length;
     var nome=(typeof profiles!=='undefined'&&profiles[activeProf()]?profiles[activeProf()].name:'RFN');
     var txt='📊 RFN Finanças — '+moName(mo).charAt(0).toUpperCase()+moName(mo).slice(1)+'\n\nGanhos: '+brl0(s.inc)+'\nGastos: '+brl0(s.out)+'\nSaldo: '+brl0(saldo)+'\nGuardado: '+brl0(guard)+(top?'\nMaior gasto: '+top+' ('+brl0(s.cat[top])+')':'')+(bills.length?'\nContas: '+falta+' a pagar':'')+'\n\n('+nome+')';
-    var h='<div style="background:var(--panel2);border:1px solid var(--bd);border-radius:14px;padding:14px;font-size:12.5px;line-height:1.85;white-space:pre-wrap">'+txt.replace(/</g,'&lt;')+'</div>'+
+    // Fase 5.5: resumo escrito pela IA em cima dos números (conferido no servidor); sem ele, ficam só os números
+    var resumoTxt='',compor=function(){return resumoTxt?txt.replace('\n\n','\n\n'+resumoTxt+'\n\n'):txt;};
+    var h='<div id="relIA" style="background:var(--panel2);border:1px solid var(--bd);border-radius:14px;padding:14px;font-size:12.5px;line-height:1.7;margin-bottom:10px;color:var(--mut)">✍️ Escrevendo o resumo do mês…</div>'+
+      '<div style="background:var(--panel2);border:1px solid var(--bd);border-radius:14px;padding:14px;font-size:12.5px;line-height:1.85;white-space:pre-wrap">'+txt.replace(/</g,'&lt;')+'</div>'+
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button class="gb wa" id="relWa" style="margin-top:0">📱 WhatsApp</button><button class="gb alt" id="relPdf" style="margin-top:0">📄 Salvar PDF</button></div>';
     openS(shRel,'📤 Relatório do mês',h);
-    ge('relWa').onclick=function(){window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');};
-    ge('relPdf').onclick=function(){var w=window.open('','_blank');if(w){w.document.write('<pre style="font-family:system-ui;font-size:15px;padding:24px;white-space:pre-wrap">'+txt.replace(/</g,'&lt;')+'</pre>');w.document.close();w.focus();setTimeout(function(){w.print();},300);}};
+    ge('relWa').onclick=function(){window.open('https://wa.me/?text='+encodeURIComponent(compor()),'_blank');};
+    ge('relPdf').onclick=function(){var w=window.open('','_blank');if(w){w.document.write('<pre style="font-family:system-ui;font-size:15px;padding:24px;white-space:pre-wrap">'+compor().replace(/</g,'&lt;')+'</pre>');w.document.close();w.focus();setTimeout(function(){w.print();},300);}};
+    var box=ge('relIA'),semIA=function(m){if(box)box.innerHTML='<span style="font-size:11.5px">'+m+' Os números abaixo são os do painel.</span>';};
+    if(!window.RFNpergunte||!RFNpergunte.resumoMes)semIA('Resumo escrito indisponível.');
+    else RFNpergunte.resumoMes([mo,s.inc,s.out,guard,falta].join('|')).then(function(r){
+      if(!box||!box.isConnected)return;
+      if(r.vazio){semIA('Sem lançamentos neste mês ainda.');return;}
+      if(!r.texto){semIA('O resumo escrito não passou na conferência dos números, por isso não aparece.');return;}
+      resumoTxt=r.texto;
+      box.style.color='var(--ink)';
+      box.innerHTML='<div style="white-space:pre-wrap">'+r.texto.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div><div style="font-size:10.5px;color:var(--mut);margin-top:8px">✓ números conferidos · escrito pela IA a partir dos números abaixo</div>';
+    }).catch(function(e){semIA(String(e&&e.message||'Resumo escrito indisponível agora.').replace(/</g,'&lt;')+'.');});
   }
 
   /* 7. Aporte automatico nas caixinhas */

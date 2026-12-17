@@ -73,7 +73,22 @@ function numerosDoTexto(t: string): { bruto: string; valor: number; tol: number;
   return out;
 }
 
+// Fase 5.5: quantidade escrita por extenso ("nove contas") também é conferida. Até "dois" segue livre (regra abaixo).
+const POR_EXTENSO: Record<string, number> = {
+  "três": 3, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8, "nove": 9, "dez": 10, "onze": 11,
+  "doze": 12, "treze": 13, "catorze": 14, "quatorze": 14, "quinze": 15, "dezesseis": 16, "dezessete": 17,
+  "dezoito": 18, "dezenove": 19, "vinte": 20, "trinta": 30, "quarenta": 40, "cinquenta": 50, "sessenta": 60,
+  "setenta": 70, "oitenta": 80, "noventa": 90, "cem": 100,
+};
+const EXTENSO_RE = new RegExp(`(?<![\\p{L}])(${Object.keys(POR_EXTENSO).join("|")})(?![\\p{L}])`, "giu");
+
+/** "nove contas" → "9 contas" (só para conferir; o texto mostrado não muda). */
+export function extensoParaDigitos(t: string): string {
+  return t.replace(EXTENSO_RE, (w) => String(POR_EXTENSO[w.toLowerCase()]));
+}
+
 export function conferir(texto: string, saidas: unknown[], pergunta = ""): Conferencia {
+  texto = extensoParaDigitos(texto);
   const b: Base = { numeros: [], datas: new Set() };
   for (const s of saidas) coletar(s, b);
   const naPergunta = numerosDoTexto(pergunta).map((n) => n.valor);

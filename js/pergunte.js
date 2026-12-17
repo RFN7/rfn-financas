@@ -115,8 +115,23 @@
   }
   mostrarHistorico();
 
+  // Fase 5.5: resumo escrito do mês (📤 Relatório do mês). A IA escreve só com os números do relatório e o servidor
+  // confere cada um. Fica guardado só nesta aba (sessionStorage) enquanto os números não mudam; o servidor não guarda.
+  async function resumoMes(numeros) {
+    var k = "rfn.resumo." + (typeof cofre === "undefined" ? "x" : cofre) + "." + numeros;
+    try { var c = sessionStorage.getItem(k); if (c) return JSON.parse(c); } catch (e) {}
+    var resp = await RFN.fetch(SB + "/functions/v1/assistente", { method: "POST", body: JSON.stringify({ action: "resumo", cofre: cofre }) });
+    var r = await resp.json().catch(function () { return {}; });
+    if (!resp.ok || !r.ok) throw new Error(r.error || "não foi possível escrever o resumo agora");
+    var c0 = (r.cofres || [])[0] || null;
+    var out = { texto: c0 && c0.validado ? c0.texto : null, vazio: !!(c0 && c0.vazio), nome_mes: r.nome_mes || "" };
+    try { sessionStorage.setItem(k, JSON.stringify(out)); } catch (e) {}
+    return out;
+  }
+
   window.RFNpergunte = {
     perguntar: perguntar,
+    resumoMes: resumoMes,
     limparHistorico: function () { localStorage.removeItem(chave()); }
   };
 })();

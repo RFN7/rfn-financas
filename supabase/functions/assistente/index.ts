@@ -3,6 +3,7 @@ import { authorize, AuthError, corsHeaders } from "../_shared/auth.ts";
 import { chamarClaude, LlmBloqueado, textoDe } from "../_shared/llm.ts";
 import { executarFerramenta, FERRAMENTAS } from "../_shared/ferramentas.ts";
 import { responder } from "../_shared/pergunta.ts";
+import { gerarResumo, MES_RE, mesesSP } from "../_shared/resumo.ts";
 // assistente · Fase 5.1 (docs/fase5/plano.md). Só leitura: não grava lançamento, não move dinheiro.
 //   action "status": uso do mês (gasto em R$, teto, modelo, últimas chamadas). Não chama a IA.
 //   action "teste":  uma chamada mínima ao Claude para medir custo real e conferir a chave.
@@ -12,6 +13,7 @@ import { responder } from "../_shared/pergunta.ts";
 //                         Serve para conferir que cada número é o mesmo da tela correspondente.
 //   action "pergunta":    "Pergunte ao RFN" (Fase 5.3). A IA usa só as ferramentas acima, com a sessão do usuário;
 //                         o conferidor (_shared/validador.ts) checa cada número. Não guarda pergunta nem resposta.
+//   action "resumo":      resumo escrito do mês do cofre (Fase 5.5, _shared/resumo.ts), conferido número a número.
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -88,7 +90,21 @@ Deno.serve(async (req) => {
       }
     }
 
-    return j({ error: "action deve ser status, teste, ferramentas, ferramenta ou pergunta" }, 400);
+    if (inp.action === "resumo") {
+      const cofre = typeof inp.cofre === "string" ? inp.cofre : "";
+      if (!/^[a-z0-9-]{1,40}$/.test(cofre)) return j({ error: "cofre inválido" }, 400);
+      const mes = typeof inp.mes === "string" && inp.mes ? inp.mes : mesesSP().atual;
+      if (!MES_RE.test(mes)) return j({ error: "mês inválido (use AAAA-MM)" }, 400);
+      try {
+        return j(await gerarResumo({ userId: who.userId, mes, cofre }));
+      } catch (e) {
+        if (e instanceof LlmBloqueado) return j({ ok: false, codigo: e.codigo, error: e.message }, e.status);
+        console.error("assistente resumo", e);
+        return j({ ok: false, error: "não foi possível escrever o resumo agora" }, 502);
+      }
+    }
+
+    return j({ error: "action deve ser status, teste, ferramentas, ferramenta, pergunta ou resumo" }, 400);
   } catch (e) {
     console.error("assistente", e);
     return j({ error: "erro interno" }, 500);
