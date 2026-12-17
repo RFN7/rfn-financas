@@ -1,10 +1,14 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { authorize, AuthError, corsHeaders } from "../_shared/auth.ts";
 import { chamarClaude, LlmBloqueado, textoDe } from "../_shared/llm.ts";
+import { executarFerramenta, FERRAMENTAS } from "../_shared/ferramentas.ts";
 // assistente · Fase 5.1 (docs/fase5/plano.md). Só leitura: não grava lançamento, não move dinheiro.
 //   action "status": uso do mês (gasto em R$, teto, modelo, últimas chamadas). Não chama a IA.
 //   action "teste":  uma chamada mínima ao Claude para medir custo real e conferir a chave.
 //                    Não envia nenhum dado financeiro. Respeita o teto como qualquer chamada.
+//   action "ferramentas": lista as ferramentas somente leitura (Fase 5.2). Não chama a IA.
+//   action "ferramenta":  roda UMA ferramenta com a sessão do usuário e devolve o resultado, sem IA e sem custo.
+//                         Serve para conferir que cada número é o mesmo da tela correspondente.
 // A pergunta com ferramentas ("Pergunte ao RFN") entra na 5.3, nesta mesma função.
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -54,7 +58,19 @@ Deno.serve(async (req) => {
       }
     }
 
-    return j({ error: "action deve ser status ou teste" }, 400);
+    if (inp.action === "ferramentas") {
+      return j({ ok: true, ferramentas: FERRAMENTAS.map((f) => ({ nome: f.name, descricao: f.description, parametros: Object.keys(f.input_schema.properties) })) });
+    }
+
+    if (inp.action === "ferramenta") {
+      const cofre = typeof inp.cofre === "string" ? inp.cofre : "";
+      if (!/^[a-z0-9-]{1,40}$/.test(cofre)) return j({ error: "cofre inválido" }, 400);
+      if (typeof inp.nome !== "string") return j({ error: "informe o nome da ferramenta" }, 400);
+      const r = await executarFerramenta(inp.nome, inp.entrada ?? {}, { cofre, authorization: req.headers.get("authorization")! });
+      return j(r, r.ok === false ? 422 : 200);
+    }
+
+    return j({ error: "action deve ser status, teste, ferramentas ou ferramenta" }, 400);
   } catch (e) {
     console.error("assistente", e);
     return j({ error: "erro interno" }, 500);
