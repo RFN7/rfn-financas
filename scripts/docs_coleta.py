@@ -13,6 +13,7 @@ da Watchlist só chegam os códigos dos ativos.
 Uso: python3 -I scripts/docs_coleta.py [--seco] [--limite N]
   --seco     baixa e corta, mas não envia (mostra o resumo)
   --limite N no máximo N documentos novos nesta rodada (padrão 80; o resto fica para a próxima)
+  --minutos M para de enviar depois de M minutos (padrão 35; o GitHub encerra o job em 45) e registra a rodada
 Testes: tests/py/test_docs_coleta.py (sem rede).
 """
 import csv, datetime as dt, hashlib, http.client, io, json, os, re, ssl, sys, time, urllib.parse, urllib.request, zipfile
@@ -334,6 +335,7 @@ def candidatos(plano, hoje, log):
 def main(argv):
     seco = "--seco" in argv
     limite = int(argv[argv.index("--limite") + 1]) if "--limite" in argv else 80
+    prazo = time.monotonic() + 60 * (float(argv[argv.index("--minutos") + 1]) if "--minutos" in argv else 35)
     token = os.environ.get("RFN_MKT_TOKEN", "")
     if not token:
         print("RFN_MKT_TOKEN ausente", file=sys.stderr)
@@ -343,8 +345,12 @@ def main(argv):
     print(f"Ativos acompanhados: {', '.join(a['ticker'] for a in plano.get('alvos') or []) or 'nenhum'}")
     novos, inativos, erros = candidatos(plano, hoje, print)
     novos.sort(key=lambda par: par[0]["data_doc"], reverse=True)   # mais recentes primeiro
-    gravados, falhas, enviados = 0, [], 0
+    gravados, falhas, enviados, feitos = 0, [], 0, 0
     for meta, obter in novos[:limite]:
+        if time.monotonic() > prazo:
+            print("tempo da rodada esgotado; o resto fica para a próxima")
+            break
+        feitos += 1
         rotulo = f"{meta['ticker'] or 'Copom'} {meta['data_doc']} {meta['titulo'][:60]}"
         try:
             paginas = [limpar(p) for p in obter()]
@@ -372,7 +378,7 @@ def main(argv):
         print("FALHA", f)
     for e in erros:
         print("ERRO DE FONTE", e)
-    resto = max(0, len(novos) - limite)
+    resto = max(0, len(novos) - feitos)
     if resto:
         print(f"{resto} documentos ficam para a próxima rodada")
     if seco:
