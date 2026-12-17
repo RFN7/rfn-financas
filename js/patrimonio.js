@@ -36,6 +36,9 @@
       else if (/so em conta de investimento/.test(m)) m = "Título do Tesouro só em conta do tipo Investimento (e fora do BTG automático).";
       else if (/quantidade do titulo/.test(m)) m = "Quantidade do título inválida.";
       else if (/titulo do tesouro nao encontrado/.test(m)) m = "Título do Tesouro não encontrado.";
+      else if (/ativo da B3 so em conta/.test(m)) m = "Ação/FII só em conta do tipo Investimento, sem título do Tesouro e fora do BTG automático.";
+      else if (/quantidade do ativo/.test(m)) m = "Quantidade de cotas inválida.";
+      else if (/codigo nao encontrado na B3/.test(m)) m = "Código não encontrado nos pregões recentes da B3.";
       throw new Error(m || "Falha (HTTP " + r.status + ")");
     }
     return t ? JSON.parse(t) : null;
@@ -84,6 +87,8 @@
       if (d.avisos && d.avisos.length) h += d.avisos.map(function (a) { return '<div style="font-size:11.5px;color:var(--warn);margin:0 0 6px">⚠️ ' + esc(a) + "</div>"; }).join("");
       h += d.contas.map(function (c) {
         var info = c.saldo_tipo === "tesouro" ? "Estimado: " + esc(c.tesouro.tipo) + " " + c.tesouro.vencimento.slice(0, 4) + ", " + qtdTxt(c.tesouro.quantidade) + " × " + brl2(c.tesouro.pu) + " (resgate de " + ddmm(c.tesouro.pu_data) + ", antes do IR)"
+          : c.saldo_tipo === "b3" ? "Calculado: " + esc(c.b3.ticker) + ", " + qtdTxt(c.b3.quantidade) + " × " + brl2(c.b3.preco) + " (fechamento B3 de " + ddmm(c.b3.preco_data) + ")"
+          : c.b3 ? esc(c.b3.ticker) + " sem cotação ainda"
           : c.tesouro ? "Título " + esc(c.tesouro.tipo) + " " + c.tesouro.vencimento.slice(0, 4) + " sem preço ainda"
           : c.saldo_tipo === "estimado" ? "Estimado: saldo de " + ddmm(c.base_data) + " + lançamentos do BTG"
           : c.saldo_tipo === "informado" ? (c.tipo === "cartao" ? "Fatura em aberto, informada em " : "Informado em ") + ddmm(c.base_data)
@@ -94,7 +99,7 @@
           '<div style="flex:1;min-width:0"><b style="font-size:13.5px">' + esc(c.emoji ? c.emoji + " " : "") + esc(c.nome) + "</b>" +
           '<div style="font-size:11px;color:var(--mut);margin-top:2px">' + esc(nomeTipo(c.tipo)) + (c.banco ? " · " + esc(c.banco) : "") + "<br>" + info + "</div></div>" +
           '<b style="font-family:ui-monospace,monospace;font-size:13.5px;color:' + corv + '">' + val + "</b>" +
-          '<div style="display:flex;flex-direction:column;gap:4px">' + (c.tesouro ? "" : '<button class="gbtn" data-saldo="' + c.id + '" style="padding:7px 10px;flex:0">Saldo</button>') +
+          '<div style="display:flex;flex-direction:column;gap:4px">' + (c.tesouro || c.b3 ? "" : '<button class="gbtn" data-saldo="' + c.id + '" style="padding:7px 10px;flex:0">Saldo</button>') +
           '<button class="gbtn" data-edit="' + c.id + '" style="padding:7px 10px;flex:0">Editar</button></div></div>';
       }).join("");
     }
@@ -149,21 +154,26 @@
       opts.map(function (o) { return '<option value="' + esc(o.v) + '"' + (o.v === atual ? " selected" : "") + ">" + esc(o.l) + "</option>"; }).join("") + "</select>" +
       '<div id="pfQtdBox"><div class="field">Quantidade de títulos</div><input class="inp" id="pfQtd" inputmode="decimal" placeholder="Ex.: 1,25" value="' + (ed && c.tesouro ? String(c.tesouro.quantidade).replace(".", ",") : "") + '">' +
       '<div style="font-size:11px;color:var(--mut);margin-top:4px">O valor vira quantidade × preço de resgate do dia (fonte: Tesouro Transparente), antes do IR e da custódia.</div></div></div>' +
+      '<div id="pfB3" style="display:none"><div class="field">Ação, FII ou ETF da B3 (opcional)</div>' +
+      '<div style="display:flex;gap:8px"><input class="inp" id="pfTk" maxlength="12" placeholder="Código: ITSA4" autocomplete="off" style="flex:1;text-transform:uppercase" value="' + esc(ed && c.b3 ? c.b3.ticker : "") + '">' +
+      '<input class="inp" id="pfCotas" inputmode="decimal" placeholder="Cotas" style="flex:1" value="' + (ed && c.b3 ? String(c.b3.quantidade).replace(".", ",") : "") + '"></div>' +
+      '<div style="font-size:11px;color:var(--mut);margin-top:4px">O valor vira cotas × fechamento do último pregão (fonte: B3), sem custos de venda nem IR. O código também entra em Minhas ações.</div></div>' +
       '<label id="pfBtgBox" style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin:12px 0 4px;cursor:pointer"><input type="checkbox" id="pfBtg"' + (ed && c.origem_auto === "btg" ? " checked" : "") + ' style="margin-top:2px">' +
       "<span>É a conta do BTG automático<br><small style=\"color:var(--mut)\">O saldo se atualiza com as entradas e saídas que o BTG automático lança" + (cofre === "pessoal" ? "" : " (o BTG automático lança no cofre Pessoal)") + ".</small></span></label>" +
       '<div class="rowbtn"><button class="gbtn" id="pfCancel">Cancelar</button><button class="gbtn save2" id="pfSave">Salvar</button></div>' +
       (ed ? '<button class="gbtn" id="pfArq" style="width:100%;margin-top:10px;color:var(--neg)">Arquivar conta</button>' : "");
     body.querySelector("#pfCancel").onclick = desenhar;
-    var tipoSel = body.querySelector("#pfTipo"), titSel = body.querySelector("#pfTit");
+    var tipoSel = body.querySelector("#pfTipo"), titSel = body.querySelector("#pfTit"), tkInp = body.querySelector("#pfTk");
     function ajustar() {
       var inv = tipoSel.value === "investimento";
       body.querySelector("#pfTes").style.display = inv && opts.length ? "" : "none";
       body.querySelector("#pfQtdBox").style.display = titSel.value ? "" : "none";
-      var comTit = inv && !!titSel.value;
+      body.querySelector("#pfB3").style.display = inv && !titSel.value ? "" : "none";
+      var comTit = inv && (!!titSel.value || !!tkInp.value.trim());
       body.querySelector("#pfBtgBox").style.display = comTit ? "none" : "";
       if (comTit) body.querySelector("#pfBtg").checked = false;
     }
-    tipoSel.onchange = ajustar; titSel.onchange = ajustar; ajustar();
+    tipoSel.onchange = ajustar; titSel.onchange = ajustar; tkInp.oninput = ajustar; ajustar();
     body.querySelector("#pfSave").onclick = async function () {
       var nome = body.querySelector("#pfNome").value.trim();
       if (!nome) { toast("Dê um nome para a conta"); return; }
@@ -174,14 +184,21 @@
         var partes = titSel.value.split("|");
         tes = { tipo: partes[0], vencimento: partes[1], quantidade: q };
       }
+      var b3 = null;
+      if (tipoSel.value === "investimento" && !tes && tkInp.value.trim()) {
+        var cq = num(body.querySelector("#pfCotas").value);
+        if (cq == null || cq <= 0) { toast("Informe quantas cotas você tem"); return; }
+        b3 = { ticker: tkInp.value.trim().toUpperCase(), quantidade: cq };
+      }
       var btn = this; btn.disabled = true; btn.textContent = "Salvando…";
       try {
-        var p = { nome: nome, tipo: tipoSel.value, banco: body.querySelector("#pfBanco").value, btg: body.querySelector("#pfBtg").checked, tesouro: tes };
+        var p = { nome: nome, tipo: tipoSel.value, banco: body.querySelector("#pfBanco").value, btg: body.querySelector("#pfBtg").checked, tesouro: tes, b3: b3 };
         if (ed) p.id = c.id;
         var id = await rpc("conta_salvar", { p_cofre: cofre, p_conta: p });
         toast(ed ? "✅ Conta atualizada" : "✅ Conta criada");
         dados = await rpc("patrimonio_resumo", { p_cofre: cofre });
-        if (!ed && !tes) formSaldo(conta(id)); else desenhar();
+        if (!ed && !tes && !b3) formSaldo(conta(id)); else desenhar();
+        if (b3 && window.RFNwatchHome) window.RFNwatchHome.reload();
       } catch (e) { btn.disabled = false; btn.textContent = "Salvar"; toast("⚠️ " + e.message); }
     };
     if (ed) body.querySelector("#pfArq").onclick = async function () {

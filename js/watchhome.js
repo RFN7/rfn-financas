@@ -1,5 +1,5 @@
 // Tela principal: o card "Caixinhas — progresso" passa a mostrar a Watchlist do cofre (preço de fechamento da B3,
-// variação do dia e o alerta de preço de cada ativo). As caixinhas continuam no card "🐷 Minhas caixinhas" logo abaixo.
+// variação do dia, o alerta de preço e, desde a 4.5b, quantas cotas o cofre tem e quanto valem). As caixinhas continuam no card "🐷 Minhas caixinhas" logo abaixo.
 // Se a Watchlist estiver vazia ou der erro, o card volta a ser o de caixinhas, como antes.
 // Dados: watchlist_listar e alertas_listar (security invoker; só membros do cofre). Usa do painel: SB, cofre, RFN.
 (function () {
@@ -59,7 +59,8 @@
         return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--bd)">' +
           '<div style="flex:1;min-width:0"><b style="font-size:13px">' + esc(x.ticker) + "</b>" +
           '<div style="font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
-          (alvos.length ? "🔔 avisa " + esc(alvos.join(" · ")) : esc(x.nome || "")) + "</div></div>" +
+          (x.quantidade != null ? '<span style="color:var(--ink)">' + Number(x.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 }) + " cotas · " + brl(x.posicao) + "</span>" + (alvos.length ? " · " : "") : "") +
+          (alvos.length ? "🔔 avisa " + esc(alvos.join(" · ")) : (x.quantidade != null ? "" : esc(x.nome || ""))) + "</div></div>" +
           '<div style="text-align:right;font-family:ui-monospace,monospace"><b style="font-size:13px">' + brl(x.fechamento) + "</b>" +
           '<div style="font-size:11px;color:' + cor(x.var_dia_pct) + '">' + (x.var_dia_pct == null ? "—" : pct(x.var_dia_pct) + ' <span style="color:var(--mut)">dia</span>') + "</div></div></div>";
       }).join("") +
