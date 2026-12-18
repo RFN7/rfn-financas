@@ -1,6 +1,7 @@
 // Watchlist (Fase 4.5): ações, FIIs e ETFs que o cofre quer acompanhar, com o fechamento oficial da B3.
 // Dados: watchlist_listar / watchlist_adicionar / watchlist_remover (security invoker; só membros do cofre).
 // Só acompanhamento: o app nunca compra, vende ou dá ordem. Usa do painel: SB, cofre, RFN, toast. Expõe window.RFNwatch.
+// Fase 5.6: botão 📄 abre a ficha da empresa (js/ficha.js) no mesmo painel.
 // Fase 4.7: seção Alertas (alertas_listar / alerta_salvar / alerta_remover). Regras fixas; o aviso sai no e-mail das 8h.
 (function () {
   "use strict";
@@ -79,6 +80,7 @@
         '<div style="text-align:right;font-family:ui-monospace,monospace"><b style="font-size:13.5px">' + brl(x.fechamento) + "</b>" +
         '<div style="font-size:11px;color:' + cor(x.var_dia_pct) + '">' + pct(x.var_dia_pct) + ' <span style="color:var(--mut)">dia</span></div>' +
         '<div style="font-size:11px;color:' + cor(x.var_30d_pct) + '">' + (x.var_30d_pct == null ? "" : pct(x.var_30d_pct) + ' <span style="color:var(--mut)">30d</span>') + "</div></div>" +
+        '<button class="gbtn" data-ficha="' + esc(x.ticker) + '" aria-label="Ficha de ' + esc(x.ticker) + '" title="Ficha da empresa" style="padding:6px 9px;flex:0">📄</button>' +
         (d.pode_editar ? '<button class="gbtn" data-rm="' + esc(x.ticker) + '" aria-label="Remover ' + esc(x.ticker) + '" style="padding:6px 9px;flex:0">✕</button>' : "") + "</div>";
     }).join("");
     h += '<div style="font-size:10.5px;color:var(--mut);text-align:center;margin-top:10px;line-height:1.5">Fonte: ' + esc(d.fonte) +
@@ -104,6 +106,9 @@
       body.querySelector("#wAdd").onclick = add;
       inp.onkeydown = function (ev) { if (ev.key === "Enter") add(); };
     }
+    body.querySelectorAll("[data-ficha]").forEach(function (b) {
+      b.onclick = function () { if (window.RFNficha) RFNficha.open(b.dataset.ficha, abrir); };
+    });
     body.querySelectorAll("[data-rm]").forEach(function (b) {
       b.onclick = async function () {
         try { await rpc("watchlist_remover", { p_cofre: cofre, p_ticker: b.dataset.rm }); desenhar(await rpc("watchlist_listar", { p_cofre: cofre })); }

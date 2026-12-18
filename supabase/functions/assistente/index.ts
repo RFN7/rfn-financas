@@ -4,6 +4,7 @@ import { chamarClaude, LlmBloqueado, textoDe } from "../_shared/llm.ts";
 import { executarFerramenta, FERRAMENTAS } from "../_shared/ferramentas.ts";
 import { responder } from "../_shared/pergunta.ts";
 import { gerarResumo, MES_RE, mesesSP } from "../_shared/resumo.ts";
+import { FichaErro, gerarPontos, TICKER_RE } from "../_shared/ficha.ts";
 // assistente · Fase 5.1 (docs/fase5/plano.md). Só leitura: não grava lançamento, não move dinheiro.
 //   action "status": uso do mês (gasto em R$, teto, modelo, últimas chamadas). Não chama a IA.
 //   action "teste":  uma chamada mínima ao Claude para medir custo real e conferir a chave.
@@ -14,6 +15,8 @@ import { gerarResumo, MES_RE, mesesSP } from "../_shared/resumo.ts";
 //   action "pergunta":    "Pergunte ao RFN" (Fase 5.3). A IA usa só as ferramentas acima, com a sessão do usuário;
 //                         o conferidor (_shared/validador.ts) checa cada número. Não guarda pergunta nem resposta.
 //   action "resumo":      resumo escrito do mês do cofre (Fase 5.5, _shared/resumo.ts), conferido número a número.
+//   action "ficha":       "pontos de atenção" de um ativo da Watchlist (Fase 5.6, _shared/ficha.ts), opinião conferida
+//                         número a número; os números da ficha o painel lê direto de public.ficha_empresa, sem IA.
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -104,7 +107,22 @@ Deno.serve(async (req) => {
       }
     }
 
-    return j({ error: "action deve ser status, teste, ferramentas, ferramenta, pergunta ou resumo" }, 400);
+    if (inp.action === "ficha") {
+      const cofre = typeof inp.cofre === "string" ? inp.cofre : "";
+      if (!/^[a-z0-9-]{1,40}$/.test(cofre)) return j({ error: "cofre inválido" }, 400);
+      const ticker = typeof inp.ticker === "string" ? inp.ticker.trim().toUpperCase() : "";
+      if (!TICKER_RE.test(ticker)) return j({ error: "código inválido" }, 400);
+      try {
+        return j(await gerarPontos({ userId: who.userId, authorization: req.headers.get("authorization")!, cofre, ticker }));
+      } catch (e) {
+        if (e instanceof FichaErro) return j({ ok: false, error: e.message }, e.status);
+        if (e instanceof LlmBloqueado) return j({ ok: false, codigo: e.codigo, error: e.message }, e.status);
+        console.error("assistente ficha", e);
+        return j({ ok: false, error: "não foi possível escrever os pontos de atenção agora" }, 502);
+      }
+    }
+
+    return j({ error: "action deve ser status, teste, ferramentas, ferramenta, pergunta, resumo ou ficha" }, 400);
   } catch (e) {
     console.error("assistente", e);
     return j({ error: "erro interno" }, 500);
