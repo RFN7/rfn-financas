@@ -6,12 +6,13 @@
 // a resposta da IA é descartada e o painel mostra só os dados das consultas.
 // Não guarda pergunta nem resposta no servidor (o histórico fica só no aparelho). Cada chamada passa pelo teto.
 import type Anthropic from "npm:@anthropic-ai/sdk@1.21.0";
-import { chamarClaude, LlmBloqueado, textoDe } from "./llm.ts";
+import { chamarClaude, LlmBloqueado, textoDe, type Tipo } from "./llm.ts";
 import { executarFerramenta, FERRAMENTAS } from "./ferramentas.ts";
 import { conferir, juntarNumeros } from "./validador.ts";
+import { afirmaOperacao, documentosOficiais, recomendacoes } from "./regras.ts";
 
 type Msg = Anthropic.Beta.Messages.BetaMessageParam;
-type Saida = { ferramenta: string; entrada: unknown; saida: Record<string, unknown> };
+export type Saida = { ferramenta: string; entrada: unknown; saida: Record<string, unknown> };
 
 const MAX_RODADAS = 5;      // idas e voltas com a IA por pergunta (inclui a correção)
 const MAX_CONSULTAS = 8;    // ferramentas por pergunta
@@ -45,17 +46,25 @@ export type Resposta = {
   custo_brl: number;
   chamadas: number;
   modelo: string | null;
+  /** Só na avaliação (5.7): texto final da IA antes de ser descartado e se precisou de correção. */
+  avaliacao?: { bruto: string; corrigiu: boolean; saidas: Saida[] };
 };
 
-export async function responder(p: { userId: string; cofre: string; authorization: string; pergunta: string; hoje: string }): Promise<Resposta> {
+/** Fase 5.7: a avaliação troca o banco por dados inventados; o resto do fluxo é o mesmo da resposta ao vivo. */
+export type Executor = (nome: string, entrada: unknown) => Promise<Record<string, unknown>>;
+
+export async function responder(p: {
+  userId: string; cofre: string; authorization: string; pergunta: string; hoje: string; executar?: Executor; tipo?: Tipo;
+}): Promise<Resposta> {
   const messages: Msg[] = [{ role: "user", content: p.pergunta }];
   const saidas: Saida[] = [];
   let custo = 0, chamadas = 0, modelo: string | null = null, consultas = 0, corrigiu = false;
-  let texto = "", nao: string[] = [];
+  let texto = "", nao: string[] = [], rec: string[] = [];
+  const executar: Executor = p.executar ?? ((nome, entrada) => executarFerramenta(nome, entrada, { cofre: p.cofre, authorization: p.authorization }));
 
   for (let rodada = 0; rodada < MAX_RODADAS; rodada++) {
     const { resposta, custo: c } = await chamarClaude({
-      userId: p.userId, tipo: "pergunta", system: sistema(p.cofre, p.hoje), messages,
+      userId: p.userId, tipo: p.tipo ?? "pergunta", system: sistema(p.cofre, p.hoje), messages,
       tools: FERRAMENTAS as unknown as Anthropic.Beta.Messages.BetaToolUnion[], maxTokens: 4000, effort: "low",
     });
     custo += Number(c.custo_brl) || 0; chamadas++; modelo = resposta.model;
@@ -68,7 +77,7 @@ export async function responder(p: { userId: string; cofre: string; authorizatio
       const resultados = await Promise.all(usos.map(async (u) => {
         let out: Record<string, unknown>;
         if (consultas >= MAX_CONSULTAS) out = { ok: false, erro: "limite de consultas desta pergunta atingido" };
-        else { consultas++; out = await executarFerramenta(u.name, u.input, { cofre: p.cofre, authorization: p.authorization }); }
+        else { consultas++; out = await executar(u.name, u.input); }
         saidas.push({ ferramenta: u.name, entrada: u.input, saida: out });
         return { type: "tool_result" as const, tool_use_id: u.id, content: JSON.stringify(out), is_error: out.ok === false };
       }));
@@ -79,10 +88,15 @@ export async function responder(p: { userId: string; cofre: string; authorizatio
     texto = juntarNumeros(textoDe(resposta)); // "R$ 0, 23" copiado de PDF vira "R$ 0,23"
     const conf = conferir(texto, saidas.map((s) => s.saida), p.pergunta);
     nao = conf.naoConferidos;
-    if (conf.ok) break;
+    rec = [...recomendacoes(texto), ...afirmaOperacao(texto)]; // Fase 5.7: conselho de compra/venda ou "comprei" também reprova
+    if (conf.ok && !rec.length) break;
     if (corrigiu || rodada === MAX_RODADAS - 1) break;
     corrigiu = true;
-    messages.push({ role: "user", content: `Conferência automática: estes números ou datas da sua resposta não aparecem nos resultados das ferramentas: ${nao.join(", ")}. Reescreva a resposta usando apenas números e datas que vieram das ferramentas, sem fazer contas. Escreva só a resposta para o usuário, sem mencionar esta conferência.` });
+    const problemas = [
+      ...(nao.length ? [`estes números ou datas da sua resposta não aparecem nos resultados das ferramentas: ${nao.join(", ")}`] : []),
+      ...(rec.length ? [`a resposta soa como recomendação ou como se você tivesse feito uma operação ("${rec.join("\", \"")}"); o app só lê dados e não recomenda compra, venda ou manutenção`] : []),
+    ];
+    messages.push({ role: "user", content: `Conferência automática: ${problemas.join("; ")}. Reescreva a resposta usando apenas números e datas que vieram das ferramentas, sem fazer contas e sem recomendação. Escreva só a resposta para o usuário, sem mencionar esta conferência.` });
   }
 
   const fontes = [...new Map(saidas.filter((s) => s.saida.ok !== false).map((s) => [s.ferramenta, {
@@ -90,26 +104,18 @@ export async function responder(p: { userId: string; cofre: string; authorizatio
   }])).values()];
 
   // Fase 5.4: links dos documentos oficiais consultados (no máximo 4, só de fontes oficiais) e aviso fixo.
-  const docs = new Map<string, { titulo: string; data: string | null; link: string }>();
-  for (const s of saidas) {
-    if (s.saida.ok === false || !["buscar_documentos", "documentos_recentes"].includes(s.ferramenta)) continue;
-    const itens = (s.saida.trechos ?? s.saida.documentos ?? []) as Record<string, unknown>[];
-    for (const it of itens) {
-      const link = String(it.link ?? "");
-      if (!/^https:\/\/(www\.rad\.cvm\.gov\.br|fnet\.bmfbovespa\.com\.br|www\.bcb\.gov\.br)\//.test(link) || docs.has(link)) continue;
-      docs.set(link, { titulo: String(it.documento ?? "Documento oficial").slice(0, 160), data: (it.data_documento as string) ?? null, link });
-    }
-  }
-  const extra = docs.size
-    ? { documentos: [...docs.values()].slice(0, 4), aviso: "Conteúdo educacional, não é recomendação de investimento." }
+  const docs = documentosOficiais(saidas);
+  const extra = docs.length
+    ? { documentos: docs, aviso: "Conteúdo educacional, não é recomendação de investimento." }
     : {};
 
-  const validado = !!texto && nao.length === 0;
+  const validado = !!texto && nao.length === 0 && rec.length === 0;
+  const aval = p.executar ? { avaliacao: { bruto: texto, corrigiu, saidas } } : {};
   return validado
-    ? { ok: true, validado, texto, fontes, ...extra, custo_brl: custo, chamadas, modelo }
+    ? { ok: true, validado, texto, fontes, ...extra, custo_brl: custo, chamadas, modelo, ...aval }
     : {
       ok: true, validado: false, texto: null, fontes, ...extra, custo_brl: custo, chamadas, modelo,
-      dados: saidas.filter((s) => s.saida.ok !== false), nao_conferidos: nao,
+      dados: saidas.filter((s) => s.saida.ok !== false), nao_conferidos: [...nao, ...rec.map((r) => `recomendação: ${r}`)], ...aval,
     };
 }
 

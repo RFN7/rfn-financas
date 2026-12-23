@@ -5,6 +5,7 @@ import { executarFerramenta, FERRAMENTAS } from "../_shared/ferramentas.ts";
 import { responder } from "../_shared/pergunta.ts";
 import { gerarResumo, MES_RE, mesesSP } from "../_shared/resumo.ts";
 import { FichaErro, gerarPontos, TICKER_RE } from "../_shared/ficha.ts";
+import { AvaliacaoErro, rodarAvaliacao } from "../_shared/avaliacao_rodar.ts";
 // assistente · Fase 5.1 (docs/fase5/plano.md). Só leitura: não grava lançamento, não move dinheiro.
 //   action "status": uso do mês (gasto em R$, teto, modelo, últimas chamadas). Não chama a IA.
 //   action "teste":  uma chamada mínima ao Claude para medir custo real e conferir a chave.
@@ -15,6 +16,8 @@ import { FichaErro, gerarPontos, TICKER_RE } from "../_shared/ficha.ts";
 //   action "pergunta":    "Pergunte ao RFN" (Fase 5.3). A IA usa só as ferramentas acima, com a sessão do usuário;
 //                         o conferidor (_shared/validador.ts) checa cada número. Não guarda pergunta nem resposta.
 //   action "resumo":      resumo escrito do mês do cofre (Fase 5.5, _shared/resumo.ts), conferido número a número.
+//   action "avaliacao":   Fase 5.7, parte B: os casos FICTÍCIOS de _shared/avaliacao_casos.ts com a IA de verdade (só o dono,
+//                         1x a cada 10 min, custo no teto). action "avaliacoes": últimas rodadas, sem IA.
 //   action "ficha":       "pontos de atenção" de um ativo da Watchlist (Fase 5.6, _shared/ficha.ts), opinião conferida
 //                         número a número; os números da ficha o painel lê direto de public.ficha_empresa, sem IA.
 
@@ -122,7 +125,27 @@ Deno.serve(async (req) => {
       }
     }
 
-    return j({ error: "action deve ser status, teste, ferramentas, ferramenta, pergunta, resumo ou ficha" }, 400);
+    if (inp.action === "avaliacao") {
+      try {
+        return j(await rodarAvaliacao(who.userId));
+      } catch (e) {
+        if (e instanceof AvaliacaoErro) return j({ ok: false, error: e.message }, e.status);
+        if (e instanceof LlmBloqueado) return j({ ok: false, codigo: e.codigo, error: e.message }, e.status);
+        console.error("assistente avaliacao", e);
+        return j({ ok: false, error: "a avaliação não terminou; veja as últimas rodadas" }, 502);
+      }
+    }
+
+    if (inp.action === "avaliacoes") {
+      const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/ia_avaliacoes_listar`, {
+        method: "POST",
+        headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, Authorization: req.headers.get("authorization")!, "Content-Type": "application/json" },
+        body: "{}",
+      });
+      return j(await r.json(), r.ok ? 200 : 403);
+    }
+
+    return j({ error: "action deve ser status, teste, ferramentas, ferramenta, pergunta, resumo, ficha, avaliacao ou avaliacoes" }, 400);
   } catch (e) {
     console.error("assistente", e);
     return j({ error: "erro interno" }, 500);

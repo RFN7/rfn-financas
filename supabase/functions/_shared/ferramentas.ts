@@ -144,6 +144,7 @@ const LISTA: Ferramenta[] = [
       ]);
       return {
         ok: true, fonte: `${w.fonte}; ${w.fonte_fundamentos}`, data: w.ultimo_pregao,
+        var_30d_janela_dias: 30, // Fase 5.7: "em 30 dias" na resposta confere com este dado
         ativos: (w.itens || []).map((x: any) => ({
           ticker: x.ticker, fechamento_brl: x.fechamento, data: x.data, var_dia_pct: x.var_dia_pct, var_30d_pct: x.var_30d_pct,
           cotas: x.quantidade ?? null, posicao_brl: x.posicao ?? null,

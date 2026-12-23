@@ -12,7 +12,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.21.0";
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_SVC = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-export type Tipo = "teste" | "pergunta" | "resumo_mes" | "ficha";
+export type Tipo = "teste" | "pergunta" | "resumo_mes" | "ficha" | "avaliacao";
 
 export class LlmBloqueado extends Error {
   constructor(public status: number, public codigo: string, msg: string) { super(msg); }
