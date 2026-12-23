@@ -8,7 +8,7 @@
 import type Anthropic from "npm:@anthropic-ai/sdk@1.21.0";
 import { chamarClaude, LlmBloqueado, textoDe, type Tipo } from "./llm.ts";
 import { executarFerramenta, FERRAMENTAS } from "./ferramentas.ts";
-import { conferir, juntarNumeros } from "./validador.ts";
+import { conferir, formatoBR, juntarNumeros } from "./validador.ts";
 import { afirmaOperacao, documentosOficiais, recomendacoes } from "./regras.ts";
 
 type Msg = Anthropic.Beta.Messages.BetaMessageParam;
@@ -112,7 +112,7 @@ export async function responder(p: {
   const validado = !!texto && nao.length === 0 && rec.length === 0;
   const aval = p.executar ? { avaliacao: { bruto: texto, corrigiu, saidas } } : {};
   return validado
-    ? { ok: true, validado, texto, fontes, ...extra, custo_brl: custo, chamadas, modelo, ...aval }
+    ? { ok: true, validado, texto: formatoBR(texto), fontes, ...extra, custo_brl: custo, chamadas, modelo, ...aval }
     : {
       ok: true, validado: false, texto: null, fontes, ...extra, custo_brl: custo, chamadas, modelo,
       dados: saidas.filter((s) => s.saida.ok !== false), nao_conferidos: [...nao, ...rec.map((r) => `recomendação: ${r}`)], ...aval,

@@ -8,7 +8,7 @@
 // Não guarda o texto no servidor. Cada chamada passa pelo teto de gasto (llm.ts).
 import type Anthropic from "npm:@anthropic-ai/sdk@1.21.0";
 import { chamarClaude, LlmBloqueado, textoDe } from "./llm.ts";
-import { conferir, juntarNumeros } from "./validador.ts";
+import { conferir, formatoBR, juntarNumeros } from "./validador.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_SVC = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -95,7 +95,7 @@ export async function gerarResumo(p: { userId: string; mes: string; cofre: strin
       messages.push({ role: "user", content: `Conferência automática: estes números ou datas não aparecem nos dados: ${nao.join(", ")}. Reescreva usando apenas números e datas dos dados, sem fazer contas. Escreva só o resumo, sem mencionar esta conferência.` });
     }
     const validado = !!texto && nao.length === 0;
-    cofres.push(validado ? { cofre: d.cofre, validado, texto } : { cofre: d.cofre, validado, texto: null, nao_conferidos: nao });
+    cofres.push(validado ? { cofre: d.cofre, validado, texto: formatoBR(texto) } : { cofre: d.cofre, validado, texto: null, nao_conferidos: nao });
   }
 
   return {

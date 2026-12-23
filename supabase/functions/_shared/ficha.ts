@@ -7,7 +7,7 @@
 // com os números. Não recebe nenhum dado pessoal (nem quantidade nem posição) e não guarda nada no servidor.
 import type Anthropic from "npm:@anthropic-ai/sdk@1.21.0";
 import { chamarClaude, LlmBloqueado, textoDe } from "./llm.ts";
-import { conferir, juntarNumeros } from "./validador.ts";
+import { conferir, formatoBR, juntarNumeros } from "./validador.ts";
 import { recomendacoes } from "./regras.ts";
 import { dadosParaIA, separarPontos, TICKER_RE } from "./ficha_util.ts";
 
@@ -87,7 +87,7 @@ export async function gerarPontos(p: { userId: string; authorization: string; co
   }
   const validado = pontos.length > 0 && nao.length === 0 && rec.length === 0;
   return validado
-    ? { ok: true, ticker: p.ticker, validado, pontos, custo_brl: custo, chamadas, modelo }
+    ? { ok: true, ticker: p.ticker, validado, pontos: pontos.map(formatoBR), custo_brl: custo, chamadas, modelo }
     : { ok: true, ticker: p.ticker, validado, pontos: null, nao_conferidos: [...nao, ...rec.map((r) => `recomendação: ${r}`)], custo_brl: custo, chamadas, modelo };
 }
 

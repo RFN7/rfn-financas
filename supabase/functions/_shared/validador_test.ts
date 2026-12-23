@@ -1,5 +1,5 @@
 // Testes do conferidor (dados sintéticos, nenhum dado real).
-import { conferir } from "./validador.ts";
+import { conferir, formatoBR } from "./validador.ts";
 
 const saida = [{
   ok: true, mes: "2026-12", data: "2026-12-17", ganhos_brl: 1781, gastos_brl: 2945.65, saldo_brl: -1164.65,
@@ -64,4 +64,13 @@ Deno.test("quantidade por extenso também é conferida", () => {
   eq(conferir("Nove contas, somando R$ 2.480, ficaram sem pagar.", [dados]).ok, true, "nove = 9 deveria passar");
   eq(conferir("Doze contas ficaram sem pagar.", [dados]).naoConferidos, ["12"], "doze não está nos dados");
   eq(conferir("Fevereiro teve sete dias úteis a menos? Não: setembro e dezembro.", [{ n: 7 }]).ok, true, "palavras parecidas não contam");
+});
+
+Deno.test("formatoBR troca só decimal no formato americano", () => {
+  eq(formatoBR("Outros foi 52.2% do total e a Selic 13.75% a.a."), "Outros foi 52,2% do total e a Selic 13,75% a.a.", "percentual");
+  eq(formatoBR("Gastou R$ 2945.65 e o P/L é 8.5."), "Gastou R$ 2.945,65 e o P/L é 8,5.", "dinheiro e razão");
+  eq(formatoBR("Total de 1,234,567.89 reais."), "Total de 1.234.567,89 reais.", "milhar com vírgula");
+  eq(formatoBR("Ganhou R$ 1.781 e gastou R$ 2.945,65 (52,2%)."), "Ganhou R$ 1.781 e gastou R$ 2.945,65 (52,2%).", "já brasileiro");
+  eq(formatoBR("Em 17.12.2026, conforme o item 4.1 e a seção 2.3."), "Em 17.12.2026, conforme o item 4.1 e a seção 2.3.", "data e item");
+  eq(formatoBR("PETR4 e HGLG11 subiram 4.8% em 30 dias."), "PETR4 e HGLG11 subiram 4,8% em 30 dias.", "ticker intacto");
 });
