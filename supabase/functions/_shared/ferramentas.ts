@@ -16,7 +16,9 @@ import { embedar, paraVetor } from "./embed.ts";
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-export type Contexto = { cofre: string; authorization: string };
+// Fase 5.8: o MCP não tem sessão do painel; ele passa `chamar`, que roda a mesma função no banco com o papel
+// authenticated e a identidade do dono do token (RLS igual ao painel). Sem `chamar`, usa a sessão (REST).
+export type Contexto = { cofre: string; authorization: string; chamar?: (fn: string, args: Json) => Promise<unknown> };
 type Json = Record<string, unknown>;
 type Ferramenta = {
   name: string;
@@ -31,6 +33,7 @@ const FONTE_DOC = { type: "string", enum: ["cvm", "fnet", "copom"], description:
 const LIMITE_SAIDA = 12000; // caracteres de JSON por resultado (custo e minimização)
 
 async function rpc(fn: string, args: Json, ctx: Contexto): Promise<any> {
+  if (ctx.chamar) return await ctx.chamar(fn, args);
   const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
     method: "POST",
     headers: { apikey: SB_ANON, Authorization: ctx.authorization, "Content-Type": "application/json" },

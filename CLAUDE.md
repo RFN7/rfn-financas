@@ -1,6 +1,6 @@
 # CLAUDE.md — RFN Finanças: documentação completa e regras de trabalho
 
-Atualizado em 16/12/2026 (Fase 4 concluída; Fase 5 em andamento, 5.1 feita). Este arquivo é o ponto de partida para qualquer pessoa ou IA que vá mexer no projeto: **o que existe, como funciona, como mudar sem quebrar** e o que vem depois. Detalhes extras: [DOCS.md](DOCS.md) (técnico), [RUNBOOK.md](RUNBOOK.md) (o que fazer quando quebra), [README.md](README.md) (uso), `docs/adr/` (decisões), `docs/fase5/plano.md` (plano da fase atual).
+Atualizado em 23/12/2026 (Fases 0–5 concluídas; relatório da Fase 5 em `docs/fase5/relatorio.md`). Este arquivo é o ponto de partida para qualquer pessoa ou IA que vá mexer no projeto: **o que existe, como funciona, como mudar sem quebrar** e o que vem depois. Detalhes extras: [DOCS.md](DOCS.md) (técnico), [RUNBOOK.md](RUNBOOK.md) (o que fazer quando quebra), [README.md](README.md) (uso), `docs/adr/` (decisões), `docs/fase5/plano.md` (plano da fase atual).
 
 ---
 
@@ -59,18 +59,21 @@ GitHub Actions ─token RFN_MKT_TOKEN─▶ mktingest ─▶ mkt.tesouro / mkt.b
 | `js/avisos.js` | Configuração dos avisos por e-mail |
 | `js/indicadores.js` | Tela Indicadores (`window.RFNind`): BCB + Tesouro Direto |
 | `js/watchlist.js` | Tela Watchlist (`window.RFNwatch`): cotações B3 + fundamentos CVM + alertas de mercado |
+| `js/ficha.js` | Ficha da empresa (`window.RFNficha`, botão 📄 na Watchlist; Fase 5.6) |
+| `js/pergunte.js` | "Pergunte ao RFN" e resumo escrito do mês (Fase 5.3/5.5) |
 | `supabase/functions/*` | Edge Functions (Deno) + `_shared/auth.ts` |
+| `supabase/functions/_shared/` (Fase 5) | `llm.ts` (única porta para o Claude: teto + custo), `ferramentas.ts` (11 ferramentas só leitura), `pergunta.ts`, `resumo.ts`, `ficha.ts`, `validador.ts` (conferidor de números), `regras.ts` (recomendação/ordem), `embed.ts` (Gemini, só dado público), `avaliacao*.ts` (5.7), `mcp_util.ts` (5.8); testes `*_test.ts` só com dados inventados |
 | `supabase/migrations/` | Histórico do banco (SQL exatamente como aplicado) |
 | `supabase/legacy/` | Referência de tabelas antigas (não rodar) |
-| `scripts/tesouro_coleta.py`, `b3_coleta.py`, `cvm_fundamentos.py` | Coletores (Python só biblioteca padrão) |
+| `scripts/tesouro_coleta.py`, `b3_coleta.py`, `cvm_fundamentos.py`, `docs_coleta.py` | Coletores (Python só biblioteca padrão) |
 | `scripts/check-scripts.mjs`, `check-secrets.sh` | Checagens do CI (sintaxe dos `<script>` e segredos) |
 | `scripts/deploy-functions.sh` | Deploy das funções pelo Supabase CLI |
 | `tests/smoke.mjs` | Teste das páginas com Playwright (CI) |
 | `tests/py/` | Testes Pytest dos cálculos de fundamentos |
-| `.github/workflows/` | `ci.yml`, `tesouro.yml`, `b3.yml`, `cvm.yml` |
+| `.github/workflows/` | `ci.yml`, `tesouro.yml`, `b3.yml`, `cvm.yml`, `docs.yml` |
 | `docs/adr/0001–0005` | Decisões: só Supabase+GitHub, dados híbridos, avisos pelo Gmail, telas novas em `js/`, saldos informados |
 | `docs/apps-script/avisos.gs` | Cópia sem segredos do Apps Script dos avisos |
-| `docs/fase2/`, `docs/fase4/plano.md`, `docs/relatorio-fase3.md` | Planos e relatórios das fases |
+| `docs/fase2/`, `docs/fase4/`, `docs/fase5/`, `docs/relatorio-fase3.md` | Planos e relatórios das fases |
 | `PRD.md` | Requisitos originais (set/2026) |
 
 ## 4. Banco de dados
@@ -109,7 +112,11 @@ Leitura só por `authenticated` (RLS `using (true)`); anônimo revogado. Gravaç
 | `mkt.coletas` | Log de toda coleta (fonte, ok/erro, linhas, HTTP) | — |
 
 ### 4.3b Schema `ai` (assistente de IA, Fase 5.1)
-Fechado para anônimo, não exposto na API. `ai.config` (linha única: ligado, modelo `claude-haiku-5-5` desde 16/12/2026, teto mensal em R$, padrão 60), `ai.precos` (US$ por milhão de tokens por modelo, conferido em 16/12/2026), `ai.execucoes` (cada chamada: tipo, status, tokens, custo US$/R$, PTAX; **não guarda texto de pergunta nem de resposta**; RLS: cada um lê as próprias). Câmbio: série `dolar_ptax` (SGS 1) coletada junto com o BCB. Funções: `public.ia_teto_verificar()` e `public.ia_registrar(p)` (só `service_role`, chamadas por `_shared/llm.ts`); `public.ia_uso_resumo()` e `public.ia_config_salvar(p_teto, p_ativo)` (painel; `security definer` de propósito, conferem membro/dono por dentro). Sem PTAX dos últimos 10 dias, o assistente não chama a IA. Modelo fora da tabela é cobrado pelo maior preço (`preco_estimado`).
+Fechado para anônimo, não exposto na API. `ai.config` (linha única: ligado, modelo `claude-haiku-5-5` desde 16/12/2026, teto mensal em R$, padrão 60), `ai.precos` (US$ por milhão de tokens por modelo, conferido em 16/12/2026), `ai.execucoes` (cada chamada: tipo, status, tokens, custo US$/R$, PTAX; **não guarda texto de pergunta nem de resposta**; RLS: cada um lê as próprias). Câmbio: série `dolar_ptax` (SGS 1) coletada junto com o BCB. Funções: `public.ia_teto_verificar()` e `public.ia_registrar(p)` (só `service_role`, chamadas por `_shared/llm.ts`); `public.ia_uso_resumo()` e `public.ia_config_salvar(p_teto, p_ativo)` (painel; `security definer` de propósito, conferem membro/dono por dentro). Sem PTAX dos últimos 10 dias, o assistente não chama a IA. Modelo fora da tabela é cobrado pelo maior preço (`preco_estimado`). Tipos em `ai.execucoes.tipo`: `teste`, `pergunta`, `resumo_mes`, `ficha`, `avaliacao`.
+- **5.7** `ai.avaliacoes` (cada rodada da avaliação real: notas em %, custo, detalhes; RLS sem política, tudo revogado): `ia_avaliacao_iniciar(p_user)` (definer, só `service_role`; só o dono; 1 rodada a cada 10 min, trava por advisory lock), `ia_avaliacao_concluir(p_id, p)` (só `service_role`), `ia_avaliacoes_listar()` (definer, `authenticated`, confere dono; últimas 10).
+
+### 4.3c Schema `docs` (documentos oficiais públicos, Fase 5.4)
+`docs.documentos` (fonte `cvm`/`fnet`/`copom`, chave, versão, `hash`, `status` vigente/substituído, link oficial) e `docs.trechos` (texto por página, `tsv` em português + GIN, `embedding` vector(768) + HNSW). Só leitura logado, por `docs_buscar(...)` (palavra-chave + vetor) e `docs_recentes(...)`. A coleta (`docs.yml`, terça 9h) grava por `docs_plano()`, `docs_ingerir(p_doc, p_trechos)` e `docs_fim(...)` (definer, só `service_role`). Embeddings: Gemini `gemini-embedding-001` (dado público apenas; cota grátis, documentos que estouram a cota ficam para a semana seguinte). Em 23/12/2026: 141 documentos vigentes (110 CVM, 27 FII, 4 atas do Copom) e 1.924 trechos, todos com vetor.
 
 ### 4.4 Funções do banco (estado real em 15/12/2026)
 
@@ -123,10 +130,13 @@ Fechado para anônimo, não exposto na API. `ai.config` (linha única: ligado, m
 | `indicadores_resumo()`, `tesouro_resumo()` | Indicadores |
 | `watchlist_listar(p_cofre)`, `watchlist_adicionar(p_cofre, p_ticker)`, `watchlist_remover(p_cofre, p_ticker)` | Watchlist |
 | `alertas_listar(p_cofre)`, `alerta_salvar(p_cofre, p_alerta)`, `alerta_remover(p_alerta)` | Watchlist › Alertas |
+| `resumo_mes(p_cofre, p_mes)`, `contas_mes(p_cofre, p_mes)`, `caixinhas_resumo(p_cofre)` | ferramentas do assistente e do MCP (Fase 5.2) |
+| `docs_buscar(p_consulta, p_embedding, p_ticker, p_fonte, p_limite)`, `docs_recentes(p_ticker, p_fonte, p_limite)` | busca em documentos (5.4) |
+| `ficha_empresa(p_cofre, p_ticker)` | Watchlist › 📄 ficha (5.6) |
 
 Auxiliares em `fin` (invoker, `authenticated`): `fin.alertas_avaliar(p_vaults)` (estado de cada regra com o dado mais recente e o texto do aviso) `fin.num_br(valor, casas)` (número no formato brasileiro) e `fin.coletas_saude()` (Fase 4.8: estado de cada coleta automática; também em `indicadores_resumo().saude`).
 
-**Só servidor** (`security definer`, sem `authenticated`/`anon`): `avisos_pendentes(p_user, p_registrar)` (função `avisos`), `fin.registrar_patrimonio()` e `mkt.coletar_bcb(p_desde)` (`pg_cron`), `tesouro_ingerir(p_linhas)`, `b3_ingerir(p_linhas)`, `cvm_ingerir(p_tickers, p_fundamentos)` (`service_role`, via `mktingest`).
+**Só servidor** (`security definer`, sem `authenticated`/`anon`): `resumo_dados(p_user, p_mes, p_cofre)` (resumo escrito, 5.5), `avisos_pendentes(p_user, p_registrar)` (função `avisos`), `fin.registrar_patrimonio()` e `mkt.coletar_bcb(p_desde)` (`pg_cron`), `tesouro_ingerir(p_linhas)`, `b3_ingerir(p_linhas)`, `cvm_ingerir(p_tickers, p_fundamentos)` (`service_role`, via `mktingest`).
 
 ### 4.5 Cálculos importantes
 - **Saldo estimado do BTG** (ADR 0005): último saldo informado + entradas − saídas `src="btg"` posteriores.
@@ -147,16 +157,18 @@ Auxiliares em `fin` (invoker, `authenticated`): `fin.alertas_avaliar(p_vaults)` 
 | `btgingest` | Pix do BTG (dedup por `ext`) | Apps Script | token `btgingest:pessoal` |
 | `avisos` | `previa` (painel) e `pendentes` (registra): contas, metas e alertas de mercado | painel, Apps Script 8h | sessão / token `avisos:*` |
 | `mktingest` | Recebe dados públicos: fonte `tesouro`, `b3` (`linhas`) ou `cvm` (`tickers`, `fundamentos`), valida campo a campo e chama `*_ingerir` | GitHub Actions | **só** token `mktingest:*` (sessão de usuário → 403) |
-| `assistente` | `status` (uso do mês) e `teste` (chamada mínima ao Claude, sem dado financeiro); 5.3 adiciona as perguntas | painel | **só** sessão |
+| `assistente` | `status`, `teste`, `ferramentas`/`ferramenta` (5.2), `pergunta` ("Pergunte ao RFN", 5.3/5.4), `resumo` (5.5), `ficha` (pontos de atenção, 5.6), `avaliacao`/`avaliacoes` (5.7, só o dono). Toda resposta passa pelo conferidor (`_shared/validador.ts`: número/data fora dos dados → refaz 1x, depois some) e pelo detector de recomendação (`_shared/regras.ts`) | painel, Apps Script (resumo do dia 1º) | **só** sessão (resumo do Apps Script: token `avisos:*`) |
+| `mcp` | Servidor MCP por HTTP (JSON-RPC, sem stream), **somente leitura**, para Claude/Claude Code: `initialize`, `tools/list`, `tools/call` com as 11 ferramentas de `_shared/ferramentas.ts` + parâmetro `cofre`. Roda as mesmas funções do banco como o dono do token (`set local role authenticated` + `request.jwt.claims` em transação, `_shared/mcp_util.ts` com lista fechada e valores só como parâmetro). Sem IA, custo zero | Claude Code (`claude mcp`, servidor `rfn-financas`) | **só** token `mcp:*` no header `x-rfn-device` (Bearer é ignorado) |
 | `pluggy` | Desativada (410) | ninguém | — |
 
 - Todas com `verify_jwt=false`; a autorização é o `authorize(req, fn, cofre|null, 'read'|'write')`.
 - CORS: `https://rfn7.github.io`, `http://localhost:8080`, `http://127.0.0.1:8080`.
 - Funções que gravam no cofre mantêm `updatedAt = max(atual, agora) + 1`.
-- Deploy: `scripts/deploy-functions.sh <nome>` (Supabase CLI) **ou** MCP `deploy_edge_function` enviando `index.ts` + `../_shared/auth.ts`. O repositório é a fonte da verdade.
+- Deploy: `scripts/deploy-functions.sh <nome>` (Supabase CLI) **ou** MCP `deploy_edge_function` com entrypoint `source/index.ts` e **todos** os arquivos importados, cada um com o conteúdo real completo (nunca arquivo vazio ou provisório). `assistente` leva 14 arquivos (`_shared/auth, llm, embed, validador, pergunta, ferramentas, resumo, ficha, ficha_util, regras, avaliacao, avaliacao_rodar, avaliacao_casos`); `mcp` leva 5 (`_shared/auth, ferramentas, embed, mcp_util`). O repositório é a fonte da verdade. Arquivos de teste importam só módulos puros (`llm.ts` e `ferramentas.ts` leem o ambiente ao carregar).
 
 ### Segredos e tokens (só nomes, nunca valores)
 - Supabase Secrets: `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` (Fase 5, criada pelo dono no Console da Anthropic; toda chamada passa por `_shared/llm.ts`, que confere o teto antes e registra o custo depois; SDK `npm:@anthropic-ai/sdk` com versão fixa e publicada há mais de 24 h).
+- Token do MCP: "Claude Code MCP (somente leitura)", escopo `mcp:*`, **só no Chaveiro do macOS** (serviço `RFN token MCP`). O Claude Code lê pelo `headersHelper` `~/.local/bin/rfn-mcp-headers` a cada conexão; nada do token fica no `~/.claude.json`.
 - Apps Script (Propriedades): `RFN_DEVICE_TOKEN` (token "Apps Script BTG (Gmail) v2", `btgingest:pessoal`), `RFN_AVISOS_TOKEN` ("Apps Script Avisos (Gmail) v2", `avisos:*`).
 - GitHub Secret `RFN_MKT_TOKEN` (token "GitHub Actions Mercado (Tesouro)", `mktingest:*`, usado por Tesouro, B3 e CVM). Cópia local no Keychain: serviço "RFN token GitHub Actions Mercado", conta `rfn`.
 - Criar/revogar token: RUNBOOK §4 (gera com `openssl rand -hex 24`, prefixo `rfn_dev_`, grava só o hash).
@@ -170,9 +182,11 @@ Auxiliares em `fin` (invoker, `authenticated`): `fin.alertas_avaliar(p_vaults)` 
 | Tesouro | `tesouro.yml` | dias úteis 08h15 e 19h15 (input `dias`, padrão 10) |
 | B3 | `b3.yml` | dias úteis 20h30 e 08h (input `dias`, padrão 7) |
 | CVM | `cvm.yml` | segundas 09h (roda Pytest antes de enviar) |
+| Documentos (CVM, FII, Copom) | `docs.yml` | terças 09h (embeddings no Gemini; o que estourar a cota fica para a semana seguinte) |
+| Resumo escrito do mês | Apps Script (`rfnResumoMensal`, junto dos avisos) | dia 1º, 8h (1º envio: 01/01/2027) |
 | BTG | Apps Script | a cada 15 min |
 | Avisos | Apps Script | 8h |
-| CI de segurança | `ci.yml` | todo dia 06h17 + todo PR/push |
+| CI de segurança | `ci.yml` (inclui a avaliação da IA com casos fictícios, meta 100%) | todo dia 06h17 + todo PR/push |
 
 Coletas são idempotentes: repetir não duplica (upsert só quando o valor muda).
 
@@ -232,7 +246,15 @@ Semântica de lançamento: `parc:1` avulso; `parc:N` parcelado (`amount` = total
 | 4.8 | Fechamento: monitor de coletas (Indicadores + e-mail), RUNBOOK §15, `docs/fase4/relatorio.md` | PR #17 (15/12/2026) |
 | **Fase 4** | **concluída** | 15/12/2026 |
 | 4.5b | Ações/FIIs no Patrimônio: `fin.contas.b3_ticker` + `b3_qtd`, saldo = cotas × fechamento B3 (`patrimonio_resumo`); código entra na Watchlist e o card Minhas ações mostra cotas e posição (migration 20261217043901) | concluída 17/12/2026 |
-| 5 | RAG, agentes (somente leitura), relatório completo | futura |
+| 5.1 | Base da IA: schema `ai`, teto mensal em R$, registro de custo, Haiku 5.5 | PR #19 (17/12/2026) |
+| 5.2 | 9 ferramentas somente leitura (`_shared/ferramentas.ts`) | PR #23 |
+| 5.3 | "Pergunte ao RFN" com conferidor de números | PR #24 |
+| 5.4 | Documentos oficiais (CVM, FII, Copom) com busca por palavra e vetor; +2 ferramentas | PR #25 |
+| 5.5 | Resumo escrito do mês (painel e e-mail do dia 1º) | PR #26 |
+| 5.6 | Ficha da empresa na Watchlist (números sem IA + pontos de atenção) | PR #27 (18/12/2026) |
+| 5.7 | Avaliação da IA: casos fictícios no CI (100%) + rodada real sob demanda; detector de recomendação | PR #28 (23/12/2026) |
+| 5.8 | Função `mcp` (Claude Code lê os dados, só leitura, token `mcp:*`), fechamento | PR #29 |
+| **Fase 5** | **concluída** (`docs/fase5/relatorio.md`) | 23/12/2026 |
 
 ### Lições aprendidas
 - O Postgres do Supabase **não consegue baixar** o CSV do Tesouro (timeout/SSL): coletas de arquivos grandes vão para GitHub Actions + `mktingest`.
@@ -241,8 +263,13 @@ Semântica de lançamento: `parc:1` avulso; `parc:N` parcelado (`amount` = total
 - Coleta HTTP dentro do `pg_cron` precisa de timeout por requisição e `statement_timeout` do job, senão morre sem log.
 - Com `python3 -I`, a pasta do script sai do `sys.path`: importar módulo irmão exige `sys.path.insert(0, dirname(__file__))`.
 - Quantidade de ações da CVM pode vir em milhares (ver §4.5).
+- IA: todo número da resposta tem de existir nos dados da ferramenta (inclusive "em 30 dias" → a ferramenta traz `var_30d_janela_dias`). Regex de detecção sempre com flag `i`; "venda" também é substantivo ("a venda de ações").
+- Deploy pelo MCP com arquivo provisório derruba a função: mandar sempre todos os arquivos completos.
+- MCP: sem sessão do painel, as funções `security invoker` rodam como o usuário com `set local role authenticated` + `request.jwt.claims` dentro de transação; o RLS filtra igual.
 
 ## 10. Pendências do lado do dono
+- Revisar os Pix na aba "Pix a revisar", preencher o Patrimônio e lançar a renda de dezembro.
+- Rodar a avaliação real da IA (RUNBOOK §17) sempre que o modelo ou as instruções mudarem.
 - Colar a versão nova de `docs/apps-script/avisos.gs` no Apps Script (mostra alertas de mercado e coletas com problema), autorizar e rodar `instalarGatilhoAvisos`. Os avisos (com "Alertas de mercado") já foram ligados nos dois cofres em 15/12/2026.
 - Criar os alertas desejados em Watchlist › Alertas.
 - Cadastrar as contas do Patrimônio (incluindo títulos do Tesouro).
