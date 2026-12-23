@@ -109,3 +109,14 @@ A coleta é o workflow **Coleta CVM (fundamentos)** (segundas 09h). Ela roda os 
   - Tesouro, B3 e CVM: aba **Actions** do GitHub (workflows `tesouro.yml`, `b3.yml`, `cvm.yml`); dá para rodar na mão com **Run workflow**. O GitHub desliga agendamentos de repositório sem commits há 60 dias: se estiver desligado, reativar na mesma aba.
 - Estado atual direto no banco: `select jsonb_pretty(fin.coletas_saude());` e as últimas tentativas: `select fonte, feito_em, ok, linhas, erro from mkt.coletas order by id desc limit 20;`
 - Enquanto a fonte estiver parada, os números dela ficam na última data mostrada (nunca inventados) e alertas de mercado com dado velho não disparam.
+
+## 16. Claude Code não enxerga os dados do RFN (MCP)
+- Conferir: `claude mcp get rfn-financas` deve dizer **Connected**. Se não: `~/.local/bin/rfn-mcp-headers >/dev/null && echo ok` (o Chaveiro precisa ter o item `RFN token MCP`; o Mac pode pedir para liberar).
+- 401 "invalido ou revogado": o token foi revogado ou apagado. Gerar outro (§4, prefixo `rfn_mcp_`, escopo `mcp:*`), guardar com `security add-generic-password -U -a rfn -s "RFN token MCP" -w '<TOKEN>'` e gravar só o hash.
+- **Vazou ou perdeu o Mac:** `update device_tokens set revoked_at = now() where label = 'Claude Code MCP (somente leitura)';` (o acesso para na hora). O MCP só lê: não grava, não move dinheiro e não chama IA.
+- Tirar do Claude Code: `claude mcp remove rfn-financas -s user`.
+
+## 17. Avaliar a IA depois de mudar modelo ou instruções
+- Parte A (grátis) roda sozinha no CI: passo "Avaliação da IA com casos fictícios (meta 100%)". Se falhar, o PR não entra; rodar local com `deno test supabase/functions/_shared/avaliacao_test.ts`.
+- Parte B (IA de verdade, ~R$ 0,10): no painel logado, console → `RFN.fetch(SB+'/functions/v1/assistente',{method:'POST',headers:{'content-type':'application/json'},body:'{"action":"avaliacao"}'}).then(r=>r.json())`. Só o dono, 1 vez a cada 10 min. Histórico: `{"action":"avaliacoes"}`.
+- Nota abaixo de 100% em fidelidade, citação, indisponível ou recomendação: não publicar a mudança; ver `detalhes` da rodada; considerar subir o modelo.
