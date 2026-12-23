@@ -27,6 +27,8 @@ jobs:
         with: { deno-version: v2.x }
       - name: Tipos das edge functions
         run: deno check supabase/functions/*/index.ts
+      - name: Avaliação da IA com casos fictícios (meta 100%)
+        run: deno test supabase/functions/_shared/avaliacao_test.ts
       - name: Testes de cálculo das funções
         run: deno test --permit-no-files supabase/functions/
       - name: Testes de cálculo dos fundamentos (Python)

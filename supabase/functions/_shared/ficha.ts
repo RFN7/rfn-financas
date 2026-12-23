@@ -8,6 +8,7 @@
 import type Anthropic from "npm:@anthropic-ai/sdk@1.21.0";
 import { chamarClaude, LlmBloqueado, textoDe } from "./llm.ts";
 import { conferir, juntarNumeros } from "./validador.ts";
+import { recomendacoes } from "./regras.ts";
 import { dadosParaIA, separarPontos, TICKER_RE } from "./ficha_util.ts";
 
 export { TICKER_RE };
@@ -61,7 +62,7 @@ export async function gerarPontos(p: { userId: string; authorization: string; co
     role: "user",
     content: `Dados de ${p.ticker} (JSON):\n${JSON.stringify(dados)}\n\nEscreva os pontos de atenção.`,
   }];
-  let custo = 0, chamadas = 0, modelo: string | null = null, pontos: string[] = [], nao: string[] = [];
+  let custo = 0, chamadas = 0, modelo: string | null = null, pontos: string[] = [], nao: string[] = [], rec: string[] = [];
   for (let tentativa = 0; tentativa < 2; tentativa++) {
     const { resposta, custo: c } = await chamarClaude({
       userId: p.userId, tipo: "ficha", system: SISTEMA, messages, maxTokens: 1500, effort: "low",
@@ -71,19 +72,23 @@ export async function gerarPontos(p: { userId: string; authorization: string; co
     pontos = separarPontos(juntarNumeros(textoDe(resposta)));
     const conf = conferir(pontos.join("\n"), [dados]);
     nao = conf.naoConferidos;
-    if (conf.ok && pontos.length >= 1) break;
+    rec = recomendacoes(pontos.join("\n")); // Fase 5.7: conselho de compra/venda/manter ou preço-alvo reprova
+    if (conf.ok && !rec.length && pontos.length >= 1) break;
     messages.push({ role: "assistant", content: resposta.content as unknown as Anthropic.Beta.Messages.BetaContentBlockParam[] });
     messages.push({
       role: "user",
-      content: pontos.length
-        ? `Conferência automática: estes números ou datas não aparecem nos dados: ${nao.join(", ")}. Reescreva usando apenas números e datas dos dados, sem fazer contas. Escreva só os pontos, sem mencionar esta conferência.`
-        : `Escreva de 2 a 4 pontos, um por linha, cada um começando com "- ".`,
+      content: !pontos.length
+        ? `Escreva de 2 a 4 pontos, um por linha, cada um começando com "- ".`
+        : `Conferência automática: ${[
+          ...(nao.length ? [`estes números ou datas não aparecem nos dados: ${nao.join(", ")}`] : []),
+          ...(rec.length ? [`estes trechos soam como recomendação: "${rec.join("\", \"")}"`] : []),
+        ].join("; ")}. Reescreva usando apenas números e datas dos dados, sem fazer contas e sem recomendar compra, venda ou manutenção. Escreva só os pontos, sem mencionar esta conferência.`,
     });
   }
-  const validado = pontos.length > 0 && nao.length === 0;
+  const validado = pontos.length > 0 && nao.length === 0 && rec.length === 0;
   return validado
     ? { ok: true, ticker: p.ticker, validado, pontos, custo_brl: custo, chamadas, modelo }
-    : { ok: true, ticker: p.ticker, validado, pontos: null, nao_conferidos: nao, custo_brl: custo, chamadas, modelo };
+    : { ok: true, ticker: p.ticker, validado, pontos: null, nao_conferidos: [...nao, ...rec.map((r) => `recomendação: ${r}`)], custo_brl: custo, chamadas, modelo };
 }
 
 export { LlmBloqueado };
