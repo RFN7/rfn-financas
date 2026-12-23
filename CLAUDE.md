@@ -62,7 +62,7 @@ GitHub Actions ─token RFN_MKT_TOKEN─▶ mktingest ─▶ mkt.tesouro / mkt.b
 | `js/ficha.js` | Ficha da empresa (`window.RFNficha`, botão 📄 na Watchlist; Fase 5.6) |
 | `js/pergunte.js` | "Pergunte ao RFN" e resumo escrito do mês (Fase 5.3/5.5) |
 | `supabase/functions/*` | Edge Functions (Deno) + `_shared/auth.ts` |
-| `supabase/functions/_shared/` (Fase 5) | `llm.ts` (única porta para o Claude: teto + custo), `ferramentas.ts` (11 ferramentas só leitura), `pergunta.ts`, `resumo.ts`, `ficha.ts`, `validador.ts` (conferidor de números), `regras.ts` (recomendação/ordem), `embed.ts` (Gemini, só dado público), `avaliacao*.ts` (5.7), `mcp_util.ts` (5.8); testes `*_test.ts` só com dados inventados |
+| `supabase/functions/_shared/` (Fase 5) | `llm.ts` (única porta para o Claude: teto + custo), `ferramentas.ts` (11 ferramentas só leitura), `pergunta.ts`, `resumo.ts`, `ficha.ts`, `validador.ts` (conferidor de números; `formatoBR` passa decimal "52.2%" para "52,2%" só depois de conferido), `regras.ts` (recomendação/ordem), `embed.ts` (Gemini, só dado público), `avaliacao*.ts` (5.7), `mcp_util.ts` (5.8); testes `*_test.ts` só com dados inventados |
 | `supabase/migrations/` | Histórico do banco (SQL exatamente como aplicado) |
 | `supabase/legacy/` | Referência de tabelas antigas (não rodar) |
 | `scripts/tesouro_coleta.py`, `b3_coleta.py`, `cvm_fundamentos.py`, `docs_coleta.py` | Coletores (Python só biblioteca padrão) |

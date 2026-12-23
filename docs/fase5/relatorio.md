@@ -46,6 +46,7 @@
 
 - 58 documentos ficaram de fora da 1ª coleta por causa da cota grátis do Gemini; a coleta de terça tenta de novo sozinha.
 - Botão no painel para a avaliação real: não fez falta; roda pelo console (RUNBOOK §17).
-- Percentuais aparecem com ponto em um ponto do Relatório (cosmético).
+- ~~Percentuais com ponto no texto da IA~~: resolvido em 23/12 (`formatoBR` em `_shared/validador.ts`, depois da conferência).
+- ~~Números partidos nos trechos antigos~~: resolvido em 23/12 (migration `20261223211300`, 51 trechos, mesmas regras do coletor).
 - Compra de ação pelo e-mail do BTG atualizando as cotas sozinha: aguarda o primeiro e-mail real de compra.
 - Do dono: revisar os Pix pendentes, preencher o Patrimônio, lançar a renda de dezembro e conferir o primeiro resumo por e-mail em 01/01/2027.

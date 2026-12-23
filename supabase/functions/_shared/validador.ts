@@ -50,6 +50,18 @@ export function juntarNumeros(t: string): string {
     .replace(/(\d) ([.,])(?=\d)/g, "$1$2")
     .replace(/\b([0-3]) ([0-9])(?= de (?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b)/gi, "$1$2");
 }
+/** Decimal escrito no formato americano vira formato brasileiro, só para exibir (depois da conferência):
+ * "52.2%" → "52,2%", "R$ 2945.65" → "R$ 2.945,65", "2,945.65" → "2.945,65". Não mexe em "1.234" (milhar), datas
+ * ("17.12.2026"), número de item/versão ("item 4.1") nem em texto que já está no formato brasileiro. */
+export function formatoBR(t: string): string {
+  const milhar = (i: string) => i.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return t
+    .replace(/(?<![\w.,/])(\d{1,3}(?:,\d{3})+)\.(\d{1,2})(?![\d.,]?\d)/g, (_m, i: string, d: string) => `${milhar(i.replace(/,/g, ""))},${d}`)
+    .replace(
+      /(?<!(?:item|itens|seção|art\.?|artigo|cláusula|versão|vers\.|fase|nota|anexo|capítulo|tabela|quadro|§) ?)(?<![\w.,/])(\d+)\.(\d{1,2})(?![\d.,]?\d)/gi,
+      (_m, i: string, d: string) => `${milhar(i)},${d}`,
+    );
+}
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 /** Números do texto em formato brasileiro, com a precisão com que foram escritos. */
